@@ -516,7 +516,6 @@ private:
         cmdPoolCI.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         cmdPoolCI.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         cmdPoolCI.queueFamilyIndex = m_queueFamily;
-
         chk(vkCreateCommandPool(m_device, &cmdPoolCI, nullptr, &m_cmdPool));
 
         std::array<VkCommandBuffer, ::FRAMES_IN_FLIGHT> cmdBuffers{};
@@ -524,8 +523,7 @@ private:
         cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
         cmdBufferAI.commandPool = m_cmdPool;
         cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        cmdBufferAI.commandBufferCount = ::FRAMES_IN_FLIGHT;
-
+        cmdBufferAI.commandBufferCount = static_cast<std::uint32_t>(cmdBuffers.size());
         chk(vkAllocateCommandBuffers(m_device, &cmdBufferAI, cmdBuffers.data()));
 
         VkSemaphoreCreateInfo semaphoreCI;
@@ -534,7 +532,7 @@ private:
         VkFenceCreateInfo fenceCI{};
         fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
         fenceCI.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-        for(std::uint32_t i{ 0 }; i < ::FRAMES_IN_FLIGHT; ++i)
+        for(std::size_t i{ 0 }; i < m_frames.size(); ++i)
         {
             m_frames.at(i).cmdBuffer = cmdBuffers.at(i);
             chk(vkCreateSemaphore(m_device, &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
