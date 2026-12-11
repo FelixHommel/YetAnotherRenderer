@@ -1,0 +1,74 @@
+#pragma once
+
+#include <cstdlib>
+#include <format>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include <spdlog/spdlog.h>
+#include <vulkan/vulkan.h>
+
+namespace std
+{
+
+template<>
+struct formatter<VkResult> : formatter<int>
+{
+    auto format(VkResult result, format_context& ctx) const
+    {
+        return formatter<int>::format(to_underlying(result), ctx);
+    }
+};
+
+} // namespace std
+
+namespace
+{
+
+template<typename T>
+struct chkTraits;
+
+template<>
+struct chkTraits<VkResult>
+{
+    static bool failed(VkResult result) { return result != VK_SUCCESS; }
+    static std::string message(VkResult result) { return std::format("Vulkan call returned an error ({})", result); }
+    static int exitCode(VkResult result) { return static_cast<int>(result); }
+};
+
+template<>
+struct chkTraits<bool>
+{
+    static bool failed(bool result) { return !result; }
+    static std::string message([[maybe_unused]] bool result) { return "Call returned can error"; }
+    static int exitCode([[maybe_unused]] bool result) { return 1; }
+};
+
+} // namespace
+
+#if !defined(YAR_DEBUG)
+#    define YAR_DEBUG 0
+#endif
+
+namespace yar
+{
+
+template<typename T>
+inline void chk(T result, std::string_view msg = {})
+{
+#if YAR_DEBUG
+    if(::chkTraits<T>::failed(result))
+    {
+        if(msg.empty())
+            spdlog::error("{}", ::chkTraits<T>::message(result));
+        else
+            spdlog::error("{}: {}", ::chkTraits<T>::message(result), msg);
+
+        std::exit(::chkTraits<T>::exitCode(result));
+    }
+#endif
+}
+
+} // namespace yar
+
