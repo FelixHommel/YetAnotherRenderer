@@ -85,10 +85,10 @@ using ColorPalette = std::array<glm::vec4, COLORS_PER_PALETTE>;
 
 std::vector<std::uint8_t> makeScene()
 {
-    std::vector<std::uint8_t> voxels(static_cast<std::size_t>(GRID_DIM * GRID_DIM * GRID_DIM));
+    std::vector<std::uint8_t> voxels(static_cast<std::size_t>(GRID_DIM * GRID_DIM * GRID_DIM), 0);
 
     const auto at{ [&voxels](std::size_t x, std::size_t y, std::size_t z) -> std::uint8_t& {
-        return voxels.at(x + (static_cast<std::size_t>(GRID_DIM) * y) + (static_cast<std::size_t>(GRID_DIM) * z));
+        return voxels.at(x + (static_cast<std::size_t>(GRID_DIM) * (y + (static_cast<std::size_t>(GRID_DIM) * z))));
     } };
 
     // NOLINTBEGIN(readability-magic-numbers): For the purpose of generating a color palette magic numbers are fine.
