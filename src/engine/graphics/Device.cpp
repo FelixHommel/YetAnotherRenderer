@@ -1,0 +1,225 @@
+#include "Device.hpp"
+#include "FatalFailure.hpp"
+#include "VulkanCheck.hpp"
+#include "graphics/Instance.hpp"
+#include "graphics/Surface.hpp"
+#include "voxels/VoxelDefinitions.hpp"
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include <spdlog/spdlog.h>
+#include <vulkan/vulkan_core.h>
+
+namespace
+{
+
+bool hasSwapchainExtension(const VkPhysicalDevice& physicalDevice)
+{
+    std::uint32_t extensionCount{ 0 };
+    vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
+    std::vector<VkExtensionProperties> extensionProperties(extensionCount);
+    vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, extensionProperties.data());
+
+    for(const auto& extension : extensionProperties)
+    {
+        if(std::strcmp(extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0)
+            return true;
+    }
+
+    return false;
+}
+
+std::optional<std::uint32_t> findQueueFamily(const VkPhysicalDevice& physicalDevice, const yar::Surface& surface)
+{
+    std::uint32_t queueFamilyCount{ 0 };
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, nullptr);
+    std::vector<VkQueueFamilyProperties> queueFamilyProperties(queueFamilyCount);
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, queueFamilyProperties.data());
+
+    for(std::uint32_t index{ 0 }; const auto& properties : queueFamilyProperties)
+    {
+        VkBool32 present{ VK_FALSE };
+        vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, index, surface.handle(), &present);
+
+        if(((properties.queueFlags & VK_QUEUE_GRAPHICS_BIT) != VK_FALSE) && present == VK_TRUE)
+            return std::make_optional(index);
+
+        ++index;
+    }
+
+    return std::nullopt;
+}
+
+int scorePhysicalDevice(const VkPhysicalDevice& physicalDevice)
+{
+    VkPhysicalDeviceProperties physicalDeviceProperties;
+    vkGetPhysicalDeviceProperties(physicalDevice, &physicalDeviceProperties);
+
+    return (physicalDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ? 1 : 0;
+}
+
+} // namespace
+
+namespace yar
+{
+
+Device::Device(const Instance& instance, const Surface& surface) : m_instance{ instance.handle() }
+{
+    pickPhysicalDevice(surface);
+    createDevice();
+    createCommandPool();
+
+    spdlog::trace("Successfully created a device");
+}
+
+Device::~Device()
+{
+    destroy();
+}
+
+Device::Device(Device&& other) noexcept
+    : m_instance{ std::exchange(other.m_instance, VK_NULL_HANDLE) }
+    , m_physicalDevice{ std::exchange(other.m_physicalDevice, VK_NULL_HANDLE) }
+    , m_device{ std::exchange(other.m_device, VK_NULL_HANDLE) }
+    , m_memoryProperties{ std::exchange(other.m_memoryProperties, {}) }
+    , m_queueFamily{ std::exchange(other.m_queueFamily, 0) }
+    , m_queue{ std::exchange(other.m_queue, VK_NULL_HANDLE) }
+    , m_cmdPool{ std::exchange(other.m_cmdPool, VK_NULL_HANDLE) }
+{}
+Device& Device::operator=(Device&& other) noexcept
+{
+    if(this == &other)
+        return *this;
+
+    destroy();
+
+    m_instance = std::exchange(other.m_instance, VK_NULL_HANDLE);
+    m_physicalDevice = std::exchange(other.m_physicalDevice, VK_NULL_HANDLE);
+    m_device = std::exchange(other.m_device, VK_NULL_HANDLE);
+    m_memoryProperties = std::exchange(other.m_memoryProperties, {});
+    m_queueFamily = std::exchange(other.m_queueFamily, 0);
+    m_queue = std::exchange(other.m_queue, VK_NULL_HANDLE);
+    m_cmdPool = std::exchange(other.m_cmdPool, VK_NULL_HANDLE);
+
+    return *this;
+}
+
+std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags)
+{
+    const std::span<const VkMemoryType> memoryTypes{ m_memoryProperties.memoryTypes,
+                                                     m_memoryProperties.memoryTypeCount };
+
+    for(std::uint32_t bitshiftOffset{ 0 }; const auto& type : memoryTypes)
+    {
+        if(((typeBits & (1u << bitshiftOffset)) != 0u) && (type.propertyFlags & propertyFlags) == propertyFlags)
+            return bitshiftOffset;
+
+        ++bitshiftOffset;
+    }
+
+    fatal("no suitable memory type found");
+}
+
+void Device::pickPhysicalDevice(const Surface& surface)
+{
+    const auto allPhysicalDevices{ getAllPhysicalDevices() };
+
+    for(int highScore{ -1 }; const auto& physicalDevice : allPhysicalDevices)
+    {
+        if(!hasSwapchainExtension(physicalDevice))
+            continue;
+
+        VkPhysicalDeviceFeatures features;
+        vkGetPhysicalDeviceFeatures(physicalDevice, &features);
+        if(features.shaderStorageImageExtendedFormats == VK_FALSE)
+            continue;
+
+        VkFormatProperties formatProperties;
+        vkGetPhysicalDeviceFormatProperties(physicalDevice, voxels::VOXEL_FORMAT, &formatProperties);
+        if((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) == VK_FALSE)
+            continue;
+
+        const auto queueFamily{ findQueueFamily(physicalDevice, surface) };
+        if(!queueFamily.has_value())
+            continue;
+
+        if(const auto score{ scorePhysicalDevice(physicalDevice) }; score > highScore)
+        {
+            highScore = score;
+            m_physicalDevice = physicalDevice;
+            m_queueFamily = *queueFamily;
+        }
+
+        if(m_physicalDevice == VK_NULL_HANDLE)
+            fatal("no suitable GPU (needs swapchain, graphics+present queue, and shaderStorageImageExtendedFormats)");
+
+        VkPhysicalDeviceProperties properties;
+        vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
+        spdlog::info("Selected GPU: {}", properties.deviceName);
+
+        vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &m_memoryProperties);
+    }
+}
+
+void Device::createDevice()
+{
+    constexpr float priority{ 1.f };
+    VkDeviceQueueCreateInfo deviceQueueCI{};
+    deviceQueueCI.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    deviceQueueCI.queueFamilyIndex = m_queueFamily;
+    deviceQueueCI.queueCount = 1;
+    deviceQueueCI.pQueuePriorities = &priority;
+
+    VkPhysicalDeviceFeatures physicalDeviceFeatures{};
+    physicalDeviceFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
+
+    constexpr std::array<const char*, 1> extensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+    VkDeviceCreateInfo deviceCI{};
+    deviceCI.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    deviceCI.queueCreateInfoCount = 1;
+    deviceCI.pQueueCreateInfos = &deviceQueueCI;
+    deviceCI.pEnabledFeatures = &physicalDeviceFeatures;
+    deviceCI.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+    deviceCI.ppEnabledExtensionNames = extensions.data();
+    chk(vkCreateDevice(m_physicalDevice, &deviceCI, nullptr, &m_device));
+
+    vkGetDeviceQueue(m_device, m_queueFamily, 0, &m_queue);
+}
+
+void Device::createCommandPool()
+{
+    VkCommandPoolCreateInfo cmdPoolCI{};
+    cmdPoolCI.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    cmdPoolCI.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    cmdPoolCI.queueFamilyIndex = m_queueFamily;
+    chk(vkCreateCommandPool(m_device, &cmdPoolCI, nullptr, &m_cmdPool));
+}
+
+std::vector<VkPhysicalDevice> Device::getAllPhysicalDevices()
+{
+    std::uint32_t physicalDeviceCount{ 0 };
+    vkEnumeratePhysicalDevices(m_instance, &physicalDeviceCount, nullptr);
+
+    if(physicalDeviceCount == 0)
+        fatal("no vulkan-capable GPU was found");
+
+    std::vector<VkPhysicalDevice> physicalDevices(physicalDeviceCount);
+    vkEnumeratePhysicalDevices(m_instance, &physicalDeviceCount, physicalDevices.data());
+
+    return std::move(physicalDevices);
+}
+
+void Device::destroy()
+{
+    vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
+    vkDestroyDevice(m_device, nullptr);
+}
+
+} // namespace yar
+

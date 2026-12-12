@@ -1,8 +1,10 @@
 #include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
+#include "graphics/Device.hpp"
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
 #include "graphics/Window.hpp"
+#include "voxels/VoxelDefinitions.hpp"
 
 #include <algorithm>
 #include <array>
@@ -17,7 +19,6 @@
 #include <iostream>
 #include <limits>
 #include <print>
-#include <span>
 #include <utility>
 #include <vector>
 
@@ -45,7 +46,6 @@ constexpr auto WINDOW_HEIGHT{ 720 };
 constexpr auto COLORS_PER_PALETTE{ 256uz };
 constexpr std::uint32_t GRID_DIM{ 128 }; ///< The voxel grid has a dimension of GRID_DIM^3
 constexpr std::uint32_t FRAMES_IN_FLIGHT{ 2 };
-constexpr VkFormat VOXEL_FORMAT{ VK_FORMAT_R8_UINT };
 constexpr VkFormat OUTPUT_FORMAT{ VK_FORMAT_R8G8B8A8_UNORM };
 
 struct Image
@@ -189,8 +189,6 @@ class App
 public:
     App()
     {
-        pickPhysicalDevice();
-        createDevice();
         createCommandObjects();
         createSwapchain();
         createVoxelResources();
@@ -201,27 +199,24 @@ public:
 
     ~App()
     {
-        vkDeviceWaitIdle(m_device);
+        vkDeviceWaitIdle(m_device.handle());
 
         for(auto& frame : m_frames)
         {
-            vkDestroySemaphore(m_device, frame.imageAvailableSem, nullptr);
-            vkDestroyFence(m_device, frame.inFlight, nullptr);
+            vkDestroySemaphore(m_device.handle(), frame.imageAvailableSem, nullptr);
+            vkDestroyFence(m_device.handle(), frame.inFlight, nullptr);
         }
 
         destroySwapchainResources();
 
-        vkDestroyPipeline(m_device, m_pipeline, nullptr);
-        vkDestroyPipelineLayout(m_device, m_pipelineLayout, nullptr);
-        vkDestroyDescriptorPool(m_device, m_descriptorPool, nullptr);
-        vkDestroyDescriptorSetLayout(m_device, m_setLayout, nullptr);
+        vkDestroyPipeline(m_device.handle(), m_pipeline, nullptr);
+        vkDestroyPipelineLayout(m_device.handle(), m_pipelineLayout, nullptr);
+        vkDestroyDescriptorPool(m_device.handle(), m_descriptorPool, nullptr);
+        vkDestroyDescriptorSetLayout(m_device.handle(), m_setLayout, nullptr);
 
-        vkUnmapMemory(m_device, m_palette.memory);
+        vkUnmapMemory(m_device.handle(), m_palette.memory);
         destroyBuffer(m_palette);
         destroyImage(m_voxels);
-
-        vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
-        vkDestroyDevice(m_device, nullptr);
     }
 
     App(const App&) = delete;
@@ -265,7 +260,7 @@ public:
             }
         }
 
-        vkDeviceWaitIdle(m_device);
+        vkDeviceWaitIdle(m_device.handle());
     }
 
 private:
@@ -281,14 +276,7 @@ private:
     Window m_window{ ::WINDOW_WIDTH, ::WINDOW_HEIGHT, "voxel compute" };
     Instance m_instance;
     Surface m_surface{ m_instance, m_window };
-
-    // Device
-    VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
-    VkPhysicalDeviceMemoryProperties m_memoryProperties{};
-    VkDevice m_device{ VK_NULL_HANDLE };
-    std::uint32_t m_queueFamily{ 0 };
-    VkQueue m_queue{ VK_NULL_HANDLE };
-    VkCommandPool m_cmdPool{ VK_NULL_HANDLE };
+    Device m_device{ m_instance, m_surface };
 
     // Swapchain
     VkSwapchainKHR m_swapchain{ VK_NULL_HANDLE };
@@ -313,128 +301,15 @@ private:
     VkDescriptorPool m_descriptorPool{ VK_NULL_HANDLE };
     VkDescriptorSet m_descriptorSet{ VK_NULL_HANDLE };
 
-    void pickPhysicalDevice()
-    {
-        std::uint32_t physicalDeviceCount{ 0 };
-        vkEnumeratePhysicalDevices(m_instance.handle(), &physicalDeviceCount, nullptr);
-
-        if(physicalDeviceCount == 0)
-            fatal("no vulkan-capable GPU was found");
-
-        std::vector<VkPhysicalDevice> physicalDevices(physicalDeviceCount);
-        vkEnumeratePhysicalDevices(m_instance.handle(), &physicalDeviceCount, physicalDevices.data());
-
-        int highScore{ -1 };
-        for(const auto& dev : physicalDevices)
-        {
-            std::uint32_t extensionCount{ 0 };
-            vkEnumerateDeviceExtensionProperties(dev, nullptr, &extensionCount, nullptr);
-            std::vector<VkExtensionProperties> extensionProperties(extensionCount);
-            vkEnumerateDeviceExtensionProperties(dev, nullptr, &extensionCount, extensionProperties.data());
-
-            bool hasSwapchain{ false };
-            for(auto& extension : extensionProperties)
-                if(std::strcmp(extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0)
-                    hasSwapchain = true;
-
-            if(!hasSwapchain)
-                continue;
-
-            VkPhysicalDeviceFeatures features;
-            vkGetPhysicalDeviceFeatures(dev, &features);
-            if(features.shaderStorageImageExtendedFormats == VK_FALSE)
-                continue;
-
-            VkFormatProperties formatProperties;
-            vkGetPhysicalDeviceFormatProperties(dev, ::VOXEL_FORMAT, &formatProperties);
-            if((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) == VK_FALSE)
-                continue;
-
-            std::uint32_t queueFamilyCount{ 0 };
-            vkGetPhysicalDeviceQueueFamilyProperties(dev, &queueFamilyCount, nullptr);
-            std::vector<VkQueueFamilyProperties> queueFamilyProperties(queueFamilyCount);
-            vkGetPhysicalDeviceQueueFamilyProperties(dev, &queueFamilyCount, queueFamilyProperties.data());
-
-            int family{ -1 };
-            for(std::uint32_t i{ 0 }; i < queueFamilyCount; ++i)
-            {
-                VkBool32 present{ VK_FALSE };
-                vkGetPhysicalDeviceSurfaceSupportKHR(dev, i, m_surface.handle(), &present);
-
-                if(((queueFamilyProperties.at(i).queueFlags & VK_QUEUE_GRAPHICS_BIT) != VK_FALSE) && present == VK_TRUE)
-                {
-                    family = static_cast<int>(i);
-                    break;
-                }
-            }
-
-            if(family < 0)
-                continue;
-
-            VkPhysicalDeviceProperties physicalDeviceProperties;
-            vkGetPhysicalDeviceProperties(dev, &physicalDeviceProperties);
-
-            const int score{ (physicalDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ? 1 : 0 };
-            if(score > highScore)
-            {
-                highScore = score;
-                m_physicalDevice = dev;
-                m_queueFamily = static_cast<std::uint32_t>(family);
-            }
-
-            if(m_physicalDevice == VK_NULL_HANDLE)
-            {
-                fatal(
-                    "no suitable GPU (needs swapchain, graphics+present queue, and shaderStorageImageExtendedFormats)"
-                );
-            }
-
-            VkPhysicalDeviceProperties properties;
-            vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
-            spdlog::info("GPU: {}", properties.deviceName);
-
-            vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &m_memoryProperties);
-        }
-    }
-    void createDevice()
-    {
-        const float priority{ 1.f };
-        VkDeviceQueueCreateInfo deviceQueueCI{};
-        deviceQueueCI.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-        deviceQueueCI.queueFamilyIndex = m_queueFamily;
-        deviceQueueCI.queueCount = 1;
-        deviceQueueCI.pQueuePriorities = &priority;
-
-        VkPhysicalDeviceFeatures physicalDeviceFeatures{};
-        physicalDeviceFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
-
-        constexpr std::array<const char*, 1> extensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
-        VkDeviceCreateInfo deviceCI{};
-        deviceCI.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-        deviceCI.queueCreateInfoCount = 1;
-        deviceCI.pQueueCreateInfos = &deviceQueueCI;
-        deviceCI.pEnabledFeatures = &physicalDeviceFeatures;
-        deviceCI.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
-        deviceCI.ppEnabledExtensionNames = extensions.data();
-
-        chk(vkCreateDevice(m_physicalDevice, &deviceCI, nullptr, &m_device));
-        vkGetDeviceQueue(m_device, m_queueFamily, 0, &m_queue);
-    }
     void createCommandObjects()
     {
-        VkCommandPoolCreateInfo cmdPoolCI{};
-        cmdPoolCI.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-        cmdPoolCI.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-        cmdPoolCI.queueFamilyIndex = m_queueFamily;
-        chk(vkCreateCommandPool(m_device, &cmdPoolCI, nullptr, &m_cmdPool));
-
         std::array<VkCommandBuffer, ::FRAMES_IN_FLIGHT> cmdBuffers{};
         VkCommandBufferAllocateInfo cmdBufferAI{};
         cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        cmdBufferAI.commandPool = m_cmdPool;
+        cmdBufferAI.commandPool = m_device.commandPool();
         cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         cmdBufferAI.commandBufferCount = static_cast<std::uint32_t>(cmdBuffers.size());
-        chk(vkAllocateCommandBuffers(m_device, &cmdBufferAI, cmdBuffers.data()));
+        chk(vkAllocateCommandBuffers(m_device.handle(), &cmdBufferAI, cmdBuffers.data()));
 
         VkSemaphoreCreateInfo semaphoreCI{};
         semaphoreCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -445,22 +320,26 @@ private:
         for(std::size_t i{ 0 }; i < m_frames.size(); ++i)
         {
             m_frames.at(i).cmdBuffer = cmdBuffers.at(i);
-            chk(vkCreateSemaphore(m_device, &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
-            chk(vkCreateFence(m_device, &fenceCI, nullptr, &m_frames.at(i).inFlight));
+            chk(vkCreateSemaphore(m_device.handle(), &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
+            chk(vkCreateFence(m_device.handle(), &fenceCI, nullptr, &m_frames.at(i).inFlight));
         }
     }
     void createSwapchain()
     {
         VkSurfaceCapabilitiesKHR surfaceCapabilities;
-        chk(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_physicalDevice, m_surface.handle(), &surfaceCapabilities));
+        chk(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+            m_device.physicalDevice(), m_surface.handle(), &surfaceCapabilities
+        ));
         if((surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0u)
             fatal("swapchain does not support TRANSFER_DST usage");
 
         std::uint32_t surfaceFormatCount{ 0 };
-        vkGetPhysicalDeviceSurfaceFormatsKHR(m_physicalDevice, m_surface.handle(), &surfaceFormatCount, nullptr);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(
+            m_device.physicalDevice(), m_surface.handle(), &surfaceFormatCount, nullptr
+        );
         std::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
         vkGetPhysicalDeviceSurfaceFormatsKHR(
-            m_physicalDevice, m_surface.handle(), &surfaceFormatCount, surfaceFormats.data()
+            m_device.physicalDevice(), m_surface.handle(), &surfaceFormatCount, surfaceFormats.data()
         );
 
         VkSurfaceFormatKHR chosenFormat{ surfaceFormats.front() };
@@ -476,7 +355,7 @@ private:
         m_swapchainFormat = chosenFormat.format;
 
         VkFormatProperties formatProperties;
-        vkGetPhysicalDeviceFormatProperties(m_physicalDevice, m_swapchainFormat, &formatProperties);
+        vkGetPhysicalDeviceFormatProperties(m_device.physicalDevice(), m_swapchainFormat, &formatProperties);
         if((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) == 0u)
             fatal("swapchain format cannot be a blit destination");
 
@@ -518,18 +397,18 @@ private:
         swapchainCI.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
         swapchainCI.presentMode = VK_PRESENT_MODE_FIFO_KHR;
         swapchainCI.clipped = VK_TRUE;
-        chk(vkCreateSwapchainKHR(m_device, &swapchainCI, nullptr, &m_swapchain));
+        chk(vkCreateSwapchainKHR(m_device.handle(), &swapchainCI, nullptr, &m_swapchain));
 
         std::uint32_t swapchainImageCount{ 0 };
-        vkGetSwapchainImagesKHR(m_device, m_swapchain, &swapchainImageCount, nullptr);
+        vkGetSwapchainImagesKHR(m_device.handle(), m_swapchain, &swapchainImageCount, nullptr);
         m_swapchainImages.resize(swapchainImageCount);
-        vkGetSwapchainImagesKHR(m_device, m_swapchain, &swapchainImageCount, m_swapchainImages.data());
+        vkGetSwapchainImagesKHR(m_device.handle(), m_swapchain, &swapchainImageCount, m_swapchainImages.data());
 
         m_renderFinishedSem.resize(swapchainImageCount);
         VkSemaphoreCreateInfo semaphorCI{};
         semaphorCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
         for(auto& sem : m_renderFinishedSem)
-            chk(vkCreateSemaphore(m_device, &semaphorCI, nullptr, &sem));
+            chk(vkCreateSemaphore(m_device.handle(), &semaphorCI, nullptr, &sem));
     }
     void createVoxelResources()
     {
@@ -541,13 +420,13 @@ private:
         ) };
 
         void* pStagingMemory{ nullptr };
-        chk(vkMapMemory(m_device, staging.memory, 0, VK_WHOLE_SIZE, 0, &pStagingMemory));
+        chk(vkMapMemory(m_device.handle(), staging.memory, 0, VK_WHOLE_SIZE, 0, &pStagingMemory));
         std::memcpy(pStagingMemory, scene.data(), scene.size());
-        vkUnmapMemory(m_device, staging.memory);
+        vkUnmapMemory(m_device.handle(), staging.memory);
 
         m_voxels = createImage(
             VK_IMAGE_TYPE_3D,
-            ::VOXEL_FORMAT,
+            voxels::VOXEL_FORMAT,
             { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM },
             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
         );
@@ -597,7 +476,7 @@ private:
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
         );
 
-        chk(vkMapMemory(m_device, m_palette.memory, 0, VK_WHOLE_SIZE, 0, &m_paletteMapped));
+        chk(vkMapMemory(m_device.handle(), m_palette.memory, 0, VK_WHOLE_SIZE, 0, &m_paletteMapped));
         fillPallete(*static_cast<ColorPalette*>(m_paletteMapped));
     }
 
@@ -652,7 +531,7 @@ private:
         descriptorSetLayoutCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
         descriptorSetLayoutCI.bindingCount = static_cast<std::uint32_t>(descriptorSetLayoutBindings.size());
         descriptorSetLayoutCI.pBindings = descriptorSetLayoutBindings.data();
-        chk(vkCreateDescriptorSetLayout(m_device, &descriptorSetLayoutCI, nullptr, &m_setLayout));
+        chk(vkCreateDescriptorSetLayout(m_device.handle(), &descriptorSetLayoutCI, nullptr, &m_setLayout));
 
         VkPushConstantRange pushConstantRange{
             .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
@@ -666,7 +545,7 @@ private:
         pipelineLayoutCI.pSetLayouts = &m_setLayout;
         pipelineLayoutCI.pushConstantRangeCount = 1;
         pipelineLayoutCI.pPushConstantRanges = &pushConstantRange;
-        chk(vkCreatePipelineLayout(m_device, &pipelineLayoutCI, nullptr, &m_pipelineLayout));
+        chk(vkCreatePipelineLayout(m_device.handle(), &pipelineLayoutCI, nullptr, &m_pipelineLayout));
 
         const auto spirv{ ::readSpirv(std::filesystem::path(SHADER_DIR) / "voxel.comp.spv") };
         VkShaderModuleCreateInfo shaderModuleCI{};
@@ -675,7 +554,7 @@ private:
         shaderModuleCI.pCode = spirv.data();
 
         VkShaderModule shaderModule{ VK_NULL_HANDLE };
-        chk(vkCreateShaderModule(m_device, &shaderModuleCI, nullptr, &shaderModule));
+        chk(vkCreateShaderModule(m_device.handle(), &shaderModuleCI, nullptr, &shaderModule));
 
         VkPipelineShaderStageCreateInfo computeStageCI{};
         computeStageCI.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -687,8 +566,8 @@ private:
         computePipelineCI.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
         computePipelineCI.stage = computeStageCI;
         computePipelineCI.layout = m_pipelineLayout;
-        chk(vkCreateComputePipelines(m_device, VK_NULL_HANDLE, 1, &computePipelineCI, nullptr, &m_pipeline));
-        vkDestroyShaderModule(m_device, shaderModule, nullptr);
+        chk(vkCreateComputePipelines(m_device.handle(), VK_NULL_HANDLE, 1, &computePipelineCI, nullptr, &m_pipeline));
+        vkDestroyShaderModule(m_device.handle(), shaderModule, nullptr);
 
         constexpr std::array<VkDescriptorPoolSize, 2> descriptorPoolSizes{
             { { .type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 2 },
@@ -700,14 +579,14 @@ private:
         descriptorPoolCI.maxSets = 1;
         descriptorPoolCI.poolSizeCount = static_cast<std::uint32_t>(descriptorPoolSizes.size());
         descriptorPoolCI.pPoolSizes = descriptorPoolSizes.data();
-        chk(vkCreateDescriptorPool(m_device, &descriptorPoolCI, nullptr, &m_descriptorPool));
+        chk(vkCreateDescriptorPool(m_device.handle(), &descriptorPoolCI, nullptr, &m_descriptorPool));
 
         VkDescriptorSetAllocateInfo descriptorSetAI{};
         descriptorSetAI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         descriptorSetAI.descriptorPool = m_descriptorPool;
         descriptorSetAI.descriptorSetCount = 1;
         descriptorSetAI.pSetLayouts = &m_setLayout;
-        chk(vkAllocateDescriptorSets(m_device, &descriptorSetAI, &m_descriptorSet));
+        chk(vkAllocateDescriptorSets(m_device.handle(), &descriptorSetAI, &m_descriptorSet));
     }
     void writeDescriptors()
     {
@@ -744,7 +623,11 @@ private:
         writeDescriptorSets.at(2).pBufferInfo = &paletteInfo;
 
         vkUpdateDescriptorSets(
-            m_device, static_cast<std::uint32_t>(writeDescriptorSets.size()), writeDescriptorSets.data(), 0, nullptr
+            m_device.handle(),
+            static_cast<std::uint32_t>(writeDescriptorSets.size()),
+            writeDescriptorSets.data(),
+            0,
+            nullptr
         );
     }
 
@@ -757,17 +640,17 @@ private:
         bufferCI.size = size;
         bufferCI.usage = usage;
         bufferCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        chk(vkCreateBuffer(m_device, &bufferCI, nullptr, &b.buffer));
+        chk(vkCreateBuffer(m_device.handle(), &bufferCI, nullptr, &b.buffer));
 
         VkMemoryRequirements memRequirements;
-        vkGetBufferMemoryRequirements(m_device, b.buffer, &memRequirements);
+        vkGetBufferMemoryRequirements(m_device.handle(), b.buffer, &memRequirements);
 
         VkMemoryAllocateInfo memoryAI{};
         memoryAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         memoryAI.allocationSize = memRequirements.size;
-        memoryAI.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
-        chk(vkAllocateMemory(m_device, &memoryAI, nullptr, &b.memory));
-        chk(vkBindBufferMemory(m_device, b.buffer, b.memory, 0));
+        memoryAI.memoryTypeIndex = m_device.findMemoryType(memRequirements.memoryTypeBits, properties);
+        chk(vkAllocateMemory(m_device.handle(), &memoryAI, nullptr, &b.memory));
+        chk(vkBindBufferMemory(m_device.handle(), b.buffer, b.memory, 0));
 
         return std::move(b);
     }
@@ -788,17 +671,18 @@ private:
         imageCI.usage = usage;
         imageCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         imageCI.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        chk(vkCreateImage(m_device, &imageCI, nullptr, &image.image));
+        chk(vkCreateImage(m_device.handle(), &imageCI, nullptr, &image.image));
 
         VkMemoryRequirements memRequirements;
-        vkGetImageMemoryRequirements(m_device, image.image, &memRequirements);
+        vkGetImageMemoryRequirements(m_device.handle(), image.image, &memRequirements);
 
         VkMemoryAllocateInfo memAI{};
         memAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         memAI.allocationSize = memRequirements.size;
-        memAI.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        chk(vkAllocateMemory(m_device, &memAI, nullptr, &image.memory));
-        chk(vkBindImageMemory(m_device, image.image, image.memory, 0));
+        memAI.memoryTypeIndex
+            = m_device.findMemoryType(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        chk(vkAllocateMemory(m_device.handle(), &memAI, nullptr, &image.memory));
+        chk(vkBindImageMemory(m_device.handle(), image.image, image.memory, 0));
 
         VkImageViewCreateInfo imageViewCI{};
         imageViewCI.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -812,7 +696,7 @@ private:
             .baseArrayLayer = 0,
             .layerCount = 1,
         };
-        chk(vkCreateImageView(m_device, &imageViewCI, nullptr, &image.imageView));
+        chk(vkCreateImageView(m_device.handle(), &imageViewCI, nullptr, &image.imageView));
 
         return image;
     }
@@ -822,24 +706,24 @@ private:
         destroyImage(m_output);
 
         for(auto& sem : m_renderFinishedSem)
-            vkDestroySemaphore(m_device, sem, nullptr);
+            vkDestroySemaphore(m_device.handle(), sem, nullptr);
         m_renderFinishedSem.clear();
 
-        vkDestroySwapchainKHR(m_device, m_swapchain, nullptr);
+        vkDestroySwapchainKHR(m_device.handle(), m_swapchain, nullptr);
         m_swapchain = VK_NULL_HANDLE;
     }
     void destroyBuffer(Buffer& buffer)
     {
-        vkDestroyBuffer(m_device, buffer.buffer, nullptr);
-        vkFreeMemory(m_device, buffer.memory, nullptr);
+        vkDestroyBuffer(m_device.handle(), buffer.buffer, nullptr);
+        vkFreeMemory(m_device.handle(), buffer.memory, nullptr);
 
         buffer = {};
     }
     void destroyImage(Image& image)
     {
-        vkDestroyImageView(m_device, image.imageView, nullptr);
-        vkDestroyImage(m_device, image.image, nullptr);
-        vkFreeMemory(m_device, image.memory, nullptr);
+        vkDestroyImageView(m_device.handle(), image.imageView, nullptr);
+        vkDestroyImage(m_device.handle(), image.image, nullptr);
+        vkFreeMemory(m_device.handle(), image.memory, nullptr);
 
         image = {};
     }
@@ -848,12 +732,12 @@ private:
     {
         VkCommandBufferAllocateInfo cmdBufferAI{};
         cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        cmdBufferAI.commandPool = m_cmdPool;
+        cmdBufferAI.commandPool = m_device.commandPool();
         cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         cmdBufferAI.commandBufferCount = 1;
 
         VkCommandBuffer cmdBuffer{ VK_NULL_HANDLE };
-        chk(vkAllocateCommandBuffers(m_device, &cmdBufferAI, &cmdBuffer));
+        chk(vkAllocateCommandBuffers(m_device.handle(), &cmdBufferAI, &cmdBuffer));
 
         VkCommandBufferBeginInfo cmdBI{};
         cmdBI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -871,26 +755,10 @@ private:
         submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         submitInfo.commandBufferCount = 1;
         submitInfo.pCommandBuffers = &cmdBuffer;
-        chk(vkQueueSubmit(m_queue, 1, &submitInfo, VK_NULL_HANDLE));
-        chk(vkQueueWaitIdle(m_queue));
+        chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, VK_NULL_HANDLE));
+        chk(vkQueueWaitIdle(m_device.queue()));
 
-        vkFreeCommandBuffers(m_device, m_cmdPool, 1, &cmdBuffer);
-    }
-
-    std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags)
-    {
-        const std::span<const VkMemoryType> memoryTypes{ m_memoryProperties.memoryTypes,
-                                                         m_memoryProperties.memoryTypeCount };
-
-        for(std::uint32_t bitshiftOffset{ 0 }; const auto& type : memoryTypes)
-        {
-            if(((typeBits & (1u << bitshiftOffset)) != 0u) && (type.propertyFlags & propertyFlags) == propertyFlags)
-                return bitshiftOffset;
-
-            ++bitshiftOffset;
-        }
-
-        fatal("no suitable memory type found");
+        vkFreeCommandBuffers(m_device.handle(), m_device.commandPool(), 1, &cmdBuffer);
     }
 
     void recreateSwapchain()
@@ -905,7 +773,7 @@ private:
             glfwGetFramebufferSize(m_window.handle(), &width, &height);
         }
 
-        vkDeviceWaitIdle(m_device);
+        vkDeviceWaitIdle(m_device.handle());
         destroySwapchainResources();
         createSwapchain();
         createOutputImage();
@@ -1027,11 +895,11 @@ private:
     void drawFrame(float deltaTime)
     {
         auto& frame{ m_frames.at(m_frameIndex) };
-        chk(vkWaitForFences(m_device, 1, &frame.inFlight, VK_TRUE, std::numeric_limits<std::uint64_t>::max()));
+        chk(vkWaitForFences(m_device.handle(), 1, &frame.inFlight, VK_TRUE, std::numeric_limits<std::uint64_t>::max()));
 
         std::uint32_t imageIndex{ 0 };
         auto result{ vkAcquireNextImageKHR(
-            m_device,
+            m_device.handle(),
             m_swapchain,
             std::numeric_limits<std::uint64_t>::max(),
             frame.imageAvailableSem,
@@ -1048,7 +916,7 @@ private:
         if(result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
             fatal("vkAcquireNextImageKHR failed");
 
-        chk(vkResetFences(m_device, 1, &frame.inFlight));
+        chk(vkResetFences(m_device.handle(), 1, &frame.inFlight));
         chk(vkResetCommandBuffer(frame.cmdBuffer, 0));
 
         VkCommandBufferBeginInfo cmdBufferBI{};
@@ -1070,7 +938,7 @@ private:
         submitInfo.pCommandBuffers = &frame.cmdBuffer;
         submitInfo.signalSemaphoreCount = 1;
         submitInfo.pSignalSemaphores = &m_renderFinishedSem.at(imageIndex);
-        chk(vkQueueSubmit(m_queue, 1, &submitInfo, frame.inFlight));
+        chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, frame.inFlight));
 
         VkPresentInfoKHR presentInfo{};
         presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -1080,7 +948,7 @@ private:
         presentInfo.pSwapchains = &m_swapchain;
         presentInfo.pImageIndices = &imageIndex;
 
-        result = vkQueuePresentKHR(m_queue, &presentInfo);
+        result = vkQueuePresentKHR(m_device.queue(), &presentInfo);
 
         if(result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_window.wasResized())
         {

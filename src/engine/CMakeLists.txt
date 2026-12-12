@@ -3,10 +3,11 @@ include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
 add_executable(
     ${NAME}
-    main.cpp
-    graphics/Window.cpp
-    graphics/Instance.cpp
-    graphics/Surface.cpp
+    ./main.cpp
+    ./graphics/Window.cpp
+    ./graphics/Instance.cpp
+    ./graphics/Surface.cpp
+    ./graphics/Device.cpp
 )
 
 target_sources(
@@ -14,11 +15,13 @@ target_sources(
     PRIVATE
         FILE_SET HEADERS
             FILES
-                FatalFailure.hpp
-                VulkanCheck.hpp
-                graphics/Window.hpp
-                graphics/Instance.hpp
-                graphics/Surface.hpp
+                ./FatalFailure.hpp
+                ./VulkanCheck.hpp
+                ./graphics/Window.hpp
+                ./graphics/Instance.hpp
+                ./graphics/Surface.hpp
+                ./graphics/Device.hpp
+                ./voxels/VoxelDefinitions.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
