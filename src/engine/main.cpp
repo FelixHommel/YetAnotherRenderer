@@ -1,4 +1,4 @@
-#include "VulcanCheck.hpp"
+#include "VulkanCheck.hpp"
 
 #include <algorithm>
 #include <array>

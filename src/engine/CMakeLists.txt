@@ -3,7 +3,7 @@ include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
 add_executable(${NAME} main.cpp)
 
-target_sources(${NAME} PRIVATE FILE_SET HEADERS FILES VulcanCheck.hpp)
+target_sources(${NAME} PRIVATE FILE_SET HEADERS FILES VulkanCheck.hpp)
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
 
