@@ -1216,7 +1216,7 @@ int main()
     }
     catch(...)
     {
-        std::println("app has thrown an exception");
+        spdlog::error("Application threw an error");
     }
 
     return 0;
