@@ -1,13 +1,17 @@
 set(NAME "YetAnotherRendererEngine")
 include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
-add_executable(${NAME} main.cpp graphics/Window.cpp)
+add_executable(${NAME} main.cpp graphics/Window.cpp graphics/Instance.cpp)
 
 target_sources(
     ${NAME}
     PRIVATE
         FILE_SET HEADERS
-            FILES FatalFailure.hpp VulkanCheck.hpp graphics/Window.hpp
+            FILES
+                FatalFailure.hpp
+                VulkanCheck.hpp
+                graphics/Window.hpp
+                graphics/Instance.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)

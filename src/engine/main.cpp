@@ -1,5 +1,6 @@
 #include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
+#include "graphics/Instance.hpp"
 #include "graphics/Window.hpp"
 
 #include <algorithm>
@@ -13,21 +14,20 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <limits>
 #include <print>
 #include <span>
 #include <utility>
 #include <vector>
 
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include <glm/geometric.hpp>
 #include <glm/glm.hpp>
 #include <glm/trigonometric.hpp>
-#include <vulkan/vulkan_core.h>
-#define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
+#include <spdlog/common.h>
 #include <spdlog/spdlog.h>
-#include <vulkan/vk_platform.h>
+#include <vulkan/vulkan_core.h>
 
 #if !defined(SHADER_DIR)
 #    define SHADER_DIR "."
@@ -68,19 +68,6 @@ struct PushConstants
     glm::vec4 camUp;
     glm::vec4 params; ///< x := tan(fovY / 2); y := aspect ratio
 };
-
-VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
-    VkDebugUtilsMessageSeverityFlagBitsEXT severity,
-    [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT messageType,
-    const VkDebugUtilsMessengerCallbackDataEXT* pData,
-    [[maybe_unused]] void* pUserData
-)
-{
-    if(severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
-        std::println(std::cerr, "[validation] {}", pData->pMessage);
-
-    return VK_FALSE;
-}
 
 using ColorPalette = std::array<glm::vec4, COLORS_PER_PALETTE>;
 
@@ -201,8 +188,7 @@ class App
 public:
     App()
     {
-        createInstance();
-        m_window.createWindowSurface(m_instance, &m_surface);
+        m_window.createWindowSurface(m_instance.handle(), &m_surface);
         pickPhysicalDevice();
         createDevice();
         createCommandObjects();
@@ -236,17 +222,7 @@ public:
 
         vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
         vkDestroyDevice(m_device, nullptr);
-        vkDestroySurfaceKHR(m_instance, m_surface, nullptr);
-        if(m_debugMessenger != VK_NULL_HANDLE)
-        {
-            const auto destroy{ reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
-                vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT")
-            ) };
-
-            if(destroy != nullptr)
-                destroy(m_instance, m_debugMessenger, nullptr);
-        }
-        vkDestroyInstance(m_instance, nullptr);
+        vkDestroySurfaceKHR(m_instance.handle(), m_surface, nullptr);
     }
 
     App(const App&) = delete;
@@ -304,8 +280,7 @@ private:
     };
 
     Window m_window{ ::WINDOW_WIDTH, ::WINDOW_HEIGHT, "voxel compute" };
-    VkInstance m_instance{ VK_NULL_HANDLE };
-    VkDebugUtilsMessengerEXT m_debugMessenger{ VK_NULL_HANDLE };
+    Instance m_instance;
     VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
     VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
     VkPhysicalDeviceMemoryProperties m_memoryProperties{};
@@ -334,85 +309,16 @@ private:
     VkDescriptorPool m_descriptorPool{ VK_NULL_HANDLE };
     VkDescriptorSet m_descriptorSet{ VK_NULL_HANDLE };
 
-    void createInstance()
-    {
-        std::uint32_t glfwExtensionsCoun{ 0 };
-        const auto* glfwExtensions{ glfwGetRequiredInstanceExtensions(&glfwExtensionsCoun) };
-
-        std::vector<const char*> extensions(glfwExtensions, std::next(glfwExtensions, glfwExtensionsCoun));
-        std::vector<const char*> layers;
-
-        bool validation{ false };
-
-#if !defined(NDEBUG)
-        std::uint32_t layerPropertiesCount{ 0 };
-        vkEnumerateInstanceLayerProperties(&layerPropertiesCount, nullptr);
-        std::vector<VkLayerProperties> layerProperties(layerPropertiesCount);
-        vkEnumerateInstanceLayerProperties(&layerPropertiesCount, layerProperties.data());
-
-        for(auto& layerProp : layerProperties)
-        {
-            if(std::strcmp(layerProp.layerName, "VK_LAYER_KHRONOS_validation") == 0)
-                validation = true;
-        }
-
-        if(!validation)
-            std::println(std::cerr, "Validation layers not found despite being requested");
-#endif
-
-        if(validation)
-        {
-            layers.push_back("VK_LAYER_KHRONOS_validation");
-            extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-        }
-
-        VkApplicationInfo appInfo{};
-        appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-        appInfo.pApplicationName = "voxel compute";
-        appInfo.applicationVersion = VK_MAKE_VERSION(0, 0, 1);
-        appInfo.pEngineName = "no engine";
-        appInfo.engineVersion = VK_MAKE_VERSION(0, 0, 1);
-        appInfo.apiVersion = VK_API_VERSION_1_4;
-
-        VkInstanceCreateInfo instanceCI{};
-        instanceCI.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-        instanceCI.pApplicationInfo = &appInfo;
-        instanceCI.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
-        instanceCI.ppEnabledExtensionNames = extensions.data();
-        instanceCI.enabledLayerCount = static_cast<std::uint32_t>(layers.size());
-        instanceCI.ppEnabledLayerNames = layers.data();
-
-        chk(vkCreateInstance(&instanceCI, nullptr, &m_instance));
-
-        if(validation)
-        {
-            const auto create{ reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
-                vkGetInstanceProcAddr(m_instance, "vkCreateDebugUtilsMessengerEXT")
-            ) };
-
-            VkDebugUtilsMessengerCreateInfoEXT debugMessengerCI{};
-            debugMessengerCI.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-            debugMessengerCI.messageSeverity
-                = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-            debugMessengerCI.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT
-                                         | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT
-                                         | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
-            debugMessengerCI.pfnUserCallback = ::debugCallback;
-
-            if(create != nullptr)
-                create(m_instance, &debugMessengerCI, nullptr, &m_debugMessenger);
-        }
-    }
     void pickPhysicalDevice()
     {
         std::uint32_t physicalDeviceCount{ 0 };
-        vkEnumeratePhysicalDevices(m_instance, &physicalDeviceCount, nullptr);
+        vkEnumeratePhysicalDevices(m_instance.handle(), &physicalDeviceCount, nullptr);
 
         if(physicalDeviceCount == 0)
             fatal("no vulkan-capable GPU was found");
 
         std::vector<VkPhysicalDevice> physicalDevices(physicalDeviceCount);
-        vkEnumeratePhysicalDevices(m_instance, &physicalDeviceCount, physicalDevices.data());
+        vkEnumeratePhysicalDevices(m_instance.handle(), &physicalDeviceCount, physicalDevices.data());
 
         int highScore{ -1 };
         for(const auto& dev : physicalDevices)
@@ -1184,6 +1090,10 @@ private:
 
 int main()
 {
+#if YAR_DEBUG
+    spdlog::set_level(spdlog::level::trace);
+#endif
+
     try
     {
         App app{};
