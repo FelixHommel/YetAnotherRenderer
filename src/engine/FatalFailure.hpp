@@ -7,7 +7,7 @@
 namespace yar
 {
 
-[[noreturn]] void fatal(std::string_view msg)
+[[noreturn]] inline void fatal(std::string_view msg)
 {
     std::println("FATAL: {}", msg);
     std::exit(1);
