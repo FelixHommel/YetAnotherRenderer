@@ -1,5 +1,6 @@
 #include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
+#include "graphics/Window.hpp"
 
 #include <algorithm>
 #include <array>
@@ -200,9 +201,8 @@ class App
 public:
     App()
     {
-        initWinow();
         createInstance();
-        chk(glfwCreateWindowSurface(m_instance, m_window, nullptr, &m_surface));
+        m_window.createWindowSurface(m_instance, &m_surface);
         pickPhysicalDevice();
         createDevice();
         createCommandObjects();
@@ -247,9 +247,6 @@ public:
                 destroy(m_instance, m_debugMessenger, nullptr);
         }
         vkDestroyInstance(m_instance, nullptr);
-
-        glfwDestroyWindow(m_window);
-        glfwTerminate();
     }
 
     App(const App&) = delete;
@@ -264,12 +261,12 @@ public:
         double lastTime{ glfwGetTime() };
         int frameCount{ 0 };
 
-        while(glfwWindowShouldClose(m_window) != GLFW_TRUE)
+        while(glfwWindowShouldClose(m_window.handle()) != GLFW_TRUE)
         {
             glfwPollEvents();
 
-            if(glfwGetKey(m_window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-                glfwSetWindowShouldClose(m_window, GLFW_TRUE);
+            if(glfwGetKey(m_window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
+                glfwSetWindowShouldClose(m_window.handle(), GLFW_TRUE);
 
             drawFrame(static_cast<float>(glfwGetTime()));
 
@@ -286,7 +283,7 @@ public:
                     static_cast<int>(frameCount / (now - lastTime))
                 );
 
-                glfwSetWindowTitle(m_window, titleBuffer.data());
+                glfwSetWindowTitle(m_window.handle(), titleBuffer.data());
 
                 lastTime = now;
                 frameCount = 0;
@@ -306,8 +303,7 @@ private:
         VkFence inFlight{ VK_NULL_HANDLE };
     };
 
-    GLFWwindow* m_window{ nullptr };
-    bool m_framebufferResized{ false };
+    Window m_window{ ::WINDOW_WIDTH, ::WINDOW_HEIGHT, "voxel compute" };
     VkInstance m_instance{ VK_NULL_HANDLE };
     VkDebugUtilsMessengerEXT m_debugMessenger{ VK_NULL_HANDLE };
     VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
@@ -338,25 +334,6 @@ private:
     VkDescriptorPool m_descriptorPool{ VK_NULL_HANDLE };
     VkDescriptorSet m_descriptorSet{ VK_NULL_HANDLE };
 
-    void initWinow()
-    {
-        if(glfwInit() != GLFW_TRUE)
-            fatal("glfwInit failed");
-
-        if(glfwVulkanSupported() != GLFW_TRUE)
-            fatal("GLFW: Vulkan not supported");
-
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        m_window = glfwCreateWindow(::WINDOW_WIDTH, ::WINDOW_HEIGHT, "voxel compute", nullptr, nullptr);
-
-        if(m_window == nullptr)
-            fatal("failed to create a window with glfw");
-
-        glfwSetWindowUserPointer(m_window, this);
-        glfwSetFramebufferSizeCallback(m_window, [](GLFWwindow* window, int, int) {
-            static_cast<App*>(glfwGetWindowUserPointer(window))->m_framebufferResized = true;
-        });
-    }
     void createInstance()
     {
         std::uint32_t glfwExtensionsCoun{ 0 };
@@ -599,7 +576,7 @@ private:
         {
             int width{};
             int height{};
-            glfwGetFramebufferSize(m_window, &width, &height);
+            glfwGetFramebufferSize(m_window.handle(), &width, &height);
 
             m_swapchainExtent.width = std::clamp(
                 static_cast<std::uint32_t>(width),
@@ -1010,12 +987,12 @@ private:
     {
         int width{};
         int height{};
-        glfwGetFramebufferSize(m_window, &width, &height);
+        glfwGetFramebufferSize(m_window.handle(), &width, &height);
 
         while(width == 0 || height == 0)
         {
             glfwWaitEvents();
-            glfwGetFramebufferSize(m_window, &width, &height);
+            glfwGetFramebufferSize(m_window.handle(), &width, &height);
         }
 
         vkDeviceWaitIdle(m_device);
@@ -1195,9 +1172,9 @@ private:
 
         result = vkQueuePresentKHR(m_queue, &presentInfo);
 
-        if(result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_framebufferResized)
+        if(result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_window.wasResized())
         {
-            m_framebufferResized = false;
+            m_window.resetResizedFlag();
             recreateSwapchain();
         }
         else if(result != VK_SUCCESS)
