@@ -1,6 +1,7 @@
 #include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
 #include "graphics/Instance.hpp"
+#include "graphics/Surface.hpp"
 #include "graphics/Window.hpp"
 
 #include <algorithm>
@@ -188,7 +189,6 @@ class App
 public:
     App()
     {
-        m_window.createWindowSurface(m_instance.handle(), &m_surface);
         pickPhysicalDevice();
         createDevice();
         createCommandObjects();
@@ -222,7 +222,6 @@ public:
 
         vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
         vkDestroyDevice(m_device, nullptr);
-        vkDestroySurfaceKHR(m_instance.handle(), m_surface, nullptr);
     }
 
     App(const App&) = delete;
@@ -281,9 +280,7 @@ private:
 
     Window m_window{ ::WINDOW_WIDTH, ::WINDOW_HEIGHT, "voxel compute" };
     Instance m_instance;
-
-    // Surface
-    VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
+    Surface m_surface{ m_instance, m_window };
 
     // Device
     VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
@@ -362,7 +359,7 @@ private:
             for(std::uint32_t i{ 0 }; i < queueFamilyCount; ++i)
             {
                 VkBool32 present{ VK_FALSE };
-                vkGetPhysicalDeviceSurfaceSupportKHR(dev, i, m_surface, &present);
+                vkGetPhysicalDeviceSurfaceSupportKHR(dev, i, m_surface.handle(), &present);
 
                 if(((queueFamilyProperties.at(i).queueFlags & VK_QUEUE_GRAPHICS_BIT) != VK_FALSE) && present == VK_TRUE)
                 {
@@ -455,14 +452,16 @@ private:
     void createSwapchain()
     {
         VkSurfaceCapabilitiesKHR surfaceCapabilities;
-        chk(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_physicalDevice, m_surface, &surfaceCapabilities));
+        chk(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_physicalDevice, m_surface.handle(), &surfaceCapabilities));
         if((surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0u)
             fatal("swapchain does not support TRANSFER_DST usage");
 
         std::uint32_t surfaceFormatCount{ 0 };
-        vkGetPhysicalDeviceSurfaceFormatsKHR(m_physicalDevice, m_surface, &surfaceFormatCount, nullptr);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(m_physicalDevice, m_surface.handle(), &surfaceFormatCount, nullptr);
         std::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(m_physicalDevice, m_surface, &surfaceFormatCount, surfaceFormats.data());
+        vkGetPhysicalDeviceSurfaceFormatsKHR(
+            m_physicalDevice, m_surface.handle(), &surfaceFormatCount, surfaceFormats.data()
+        );
 
         VkSurfaceFormatKHR chosenFormat{ surfaceFormats.front() };
         for(const auto& format : surfaceFormats)
@@ -507,7 +506,7 @@ private:
 
         VkSwapchainCreateInfoKHR swapchainCI{};
         swapchainCI.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-        swapchainCI.surface = m_surface;
+        swapchainCI.surface = m_surface.handle();
         swapchainCI.minImageCount = imageCount;
         swapchainCI.imageFormat = m_swapchainFormat;
         swapchainCI.imageColorSpace = chosenFormat.colorSpace;

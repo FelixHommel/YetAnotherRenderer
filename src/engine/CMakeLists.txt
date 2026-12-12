@@ -1,7 +1,13 @@
 set(NAME "YetAnotherRendererEngine")
 include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
-add_executable(${NAME} main.cpp graphics/Window.cpp graphics/Instance.cpp)
+add_executable(
+    ${NAME}
+    main.cpp
+    graphics/Window.cpp
+    graphics/Instance.cpp
+    graphics/Surface.cpp
+)
 
 target_sources(
     ${NAME}
@@ -12,6 +18,7 @@ target_sources(
                 VulkanCheck.hpp
                 graphics/Window.hpp
                 graphics/Instance.hpp
+                graphics/Surface.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
