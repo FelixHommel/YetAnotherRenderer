@@ -281,20 +281,26 @@ private:
 
     Window m_window{ ::WINDOW_WIDTH, ::WINDOW_HEIGHT, "voxel compute" };
     Instance m_instance;
+
+    // Surface
     VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
+
+    // Device
     VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
     VkPhysicalDeviceMemoryProperties m_memoryProperties{};
     VkDevice m_device{ VK_NULL_HANDLE };
     std::uint32_t m_queueFamily{ 0 };
     VkQueue m_queue{ VK_NULL_HANDLE };
+    VkCommandPool m_cmdPool{ VK_NULL_HANDLE };
 
+    // Swapchain
     VkSwapchainKHR m_swapchain{ VK_NULL_HANDLE };
     VkFormat m_swapchainFormat{};
     VkExtent2D m_swapchainExtent{};
     std::vector<VkImage> m_swapchainImages;
     std::vector<VkSemaphore> m_renderFinishedSem;
 
-    VkCommandPool m_cmdPool{ VK_NULL_HANDLE };
+    // App
     std::array<Frame, ::FRAMES_IN_FLIGHT> m_frames;
     std::uint32_t m_frameIndex{ 0 };
 
@@ -303,6 +309,7 @@ private:
     Buffer m_palette;
     void* m_paletteMapped{ nullptr };
 
+    // Pipeline
     VkDescriptorSetLayout m_setLayout{ VK_NULL_HANDLE };
     VkPipelineLayout m_pipelineLayout{ VK_NULL_HANDLE };
     VkPipeline m_pipeline{ VK_NULL_HANDLE };
