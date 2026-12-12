@@ -1,3 +1,4 @@
+#include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
 
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <limits>
 #include <print>
 #include <span>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -67,12 +67,6 @@ struct PushConstants
     glm::vec4 camUp;
     glm::vec4 params; ///< x := tan(fovY / 2); y := aspect ratio
 };
-
-[[noreturn]] void fatal(std::string_view msg)
-{
-    std::println("FATAL: {}", msg);
-    std::exit(1);
-}
 
 VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT severity,
