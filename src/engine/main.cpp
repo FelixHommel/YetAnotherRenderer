@@ -436,7 +436,7 @@ private:
         cmdBufferAI.commandBufferCount = static_cast<std::uint32_t>(cmdBuffers.size());
         chk(vkAllocateCommandBuffers(m_device, &cmdBufferAI, cmdBuffers.data()));
 
-        VkSemaphoreCreateInfo semaphoreCI;
+        VkSemaphoreCreateInfo semaphoreCI{};
         semaphoreCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
         VkFenceCreateInfo fenceCI{};
