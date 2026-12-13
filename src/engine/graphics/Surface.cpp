@@ -43,7 +43,8 @@ Surface& Surface::operator=(Surface&& other) noexcept
 
 void Surface::destroy()
 {
-    vkDestroySurfaceKHR(m_instance, m_surface, nullptr);
+    if(m_surface != VK_NULL_HANDLE)
+        vkDestroySurfaceKHR(m_instance, m_surface, nullptr);
 }
 
 } // namespace yar
