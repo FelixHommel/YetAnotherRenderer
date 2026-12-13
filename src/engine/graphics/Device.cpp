@@ -155,16 +155,16 @@ void Device::pickPhysicalDevice(const Surface& surface)
             m_physicalDevice = physicalDevice;
             m_queueFamily = *queueFamily;
         }
-
-        if(m_physicalDevice == VK_NULL_HANDLE)
-            fatal("no suitable GPU (needs swapchain, graphics+present queue, and shaderStorageImageExtendedFormats)");
-
-        VkPhysicalDeviceProperties properties;
-        vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
-        spdlog::info("Selected GPU: {}", properties.deviceName);
-
-        vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &m_memoryProperties);
     }
+
+    if(m_physicalDevice == VK_NULL_HANDLE)
+        fatal("no suitable GPU (needs swapchain, graphics+present queue, and shaderStorageImageExtendedFormats)");
+
+    VkPhysicalDeviceProperties properties;
+    vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
+    spdlog::info("Selected GPU: {}", properties.deviceName);
+
+    vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &m_memoryProperties);
 }
 
 void Device::createDevice()
