@@ -217,7 +217,9 @@ std::vector<VkPhysicalDevice> Device::getAllPhysicalDevices()
 
 void Device::destroy()
 {
-    vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
+    if(m_device != VK_NULL_HANDLE)
+        vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
+
     vkDestroyDevice(m_device, nullptr);
 }
 
