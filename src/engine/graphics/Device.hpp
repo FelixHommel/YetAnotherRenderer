@@ -31,7 +31,7 @@ public:
     [[nodiscard]] std::uint32_t queueFamily() const noexcept { return m_queueFamily; }
     [[nodiscard]] VkCommandPool commandPool() const noexcept { return m_cmdPool; }
 
-    std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags);
+    [[nodiscard]] std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const;
 
 private:
     VkInstance m_instance{ VK_NULL_HANDLE };

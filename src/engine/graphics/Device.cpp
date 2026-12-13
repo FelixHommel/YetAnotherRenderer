@@ -110,7 +110,7 @@ Device& Device::operator=(Device&& other) noexcept
     return *this;
 }
 
-std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags)
+std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const
 {
     const std::span<const VkMemoryType> memoryTypes{ m_memoryProperties.memoryTypes,
                                                      m_memoryProperties.memoryTypeCount };
