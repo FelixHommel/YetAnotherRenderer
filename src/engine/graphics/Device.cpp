@@ -212,7 +212,7 @@ std::vector<VkPhysicalDevice> Device::getAllPhysicalDevices()
     std::vector<VkPhysicalDevice> physicalDevices(physicalDeviceCount);
     vkEnumeratePhysicalDevices(m_instance, &physicalDeviceCount, physicalDevices.data());
 
-    return std::move(physicalDevices);
+    return physicalDevices;
 }
 
 void Device::destroy()

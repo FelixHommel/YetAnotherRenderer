@@ -19,7 +19,6 @@
 #include <iostream>
 #include <limits>
 #include <print>
-#include <utility>
 #include <vector>
 
 #define GLFW_INCLUDE_NONE
@@ -107,7 +106,7 @@ std::vector<std::uint8_t> makeScene()
     }
     // NOLINTEND(readability-magic-numbers)
 
-    return std::move(voxels);
+    return voxels;
 }
 
 void fillPallete(ColorPalette& out)
@@ -652,7 +651,7 @@ private:
         chk(vkAllocateMemory(m_device.handle(), &memoryAI, nullptr, &b.memory));
         chk(vkBindBufferMemory(m_device.handle(), b.buffer, b.memory, 0));
 
-        return std::move(b);
+        return b;
     }
 
     Image createImage(VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage)
