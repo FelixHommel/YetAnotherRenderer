@@ -33,6 +33,8 @@ Window::Window(int width, int height, std::string title)
 
 Window::~Window()
 {
+    m_window.reset();
+
     glfwTerminate();
 }
 
