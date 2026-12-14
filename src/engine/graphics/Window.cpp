@@ -1,5 +1,4 @@
 #include "Window.hpp"
-#include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
 #include <cstdint>
 
@@ -15,9 +14,6 @@ namespace yar
 
 Window::Window(int width, int height, std::string title)
 {
-    if(glfwInit() != GLFW_TRUE)
-        fatal("Failed to initialize GLFW");
-
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
@@ -29,13 +25,6 @@ Window::Window(int width, int height, std::string title)
     glfwSetFramebufferSizeCallback(m_window.get(), [](GLFWwindow* window, int, int) {
         static_cast<Window*>(glfwGetWindowUserPointer(window))->m_wasResized = true;
     });
-}
-
-Window::~Window()
-{
-    m_window.reset();
-
-    glfwTerminate();
 }
 
 VkExtent2D Window::framebufferExtent() const
