@@ -109,7 +109,17 @@
             "inherits": "gcc-debug",
             "binaryDir": "${sourceDir}/build/code-coverage",
             "cacheVariables": {
-                "SFA_ENABLE_CODE_COVERAGE": "ON"
+                "YAR_ENABLE_CODE_COVERAGE": "ON"
+            }
+        },
+        {
+            "name": "clang-no-asan",
+            "description": "Configure the project withour address sanitizer",
+            "displayName": "No address sanitizer (on clang compiler)",
+            "inherits": "clang-debug",
+            "binaryDir": "${sourceDir}/build/no-asan",
+            "cacheVariables": {
+                "YAR_ENABLE_ADDRESS_SANITIZER": "OFF"
             }
         }
     ],
@@ -167,6 +177,12 @@
             "displayName": "Build for Code Coverage",
             "inherits": "debug-build-base",
             "configurePreset": "code-coverage"
+        },
+        {
+            "name": "clang-no-asan",
+            "displayName": "Build for Code Coverage",
+            "inherits": "debug-build-base",
+            "configurePreset": "clang-no-asan"
         }
     ],
     "testPresets": [
