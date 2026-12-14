@@ -2,6 +2,7 @@
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+#include <vulkan/vulkan_core.h>
 
 #include <memory>
 #include <string>
@@ -23,6 +24,7 @@ public:
     [[nodiscard]] GLFWwindow* handle() noexcept { return m_window.get(); }
     [[nodiscard]] GLFWwindow* handle() const noexcept { return m_window.get(); }
     [[nodiscard]] bool wasResized() const noexcept { return m_wasResized; }
+    [[nodiscard]] VkExtent2D framebufferExtent() const;
 
     void resetResizedFlag() { m_wasResized = false; }
 

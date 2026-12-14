@@ -1,6 +1,7 @@
 #include "Window.hpp"
 #include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
+#include <cstdint>
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -33,6 +34,15 @@ Window::Window(int width, int height, std::string title)
 Window::~Window()
 {
     glfwTerminate();
+}
+
+VkExtent2D Window::framebufferExtent() const
+{
+    int width{ 0 };
+    int height{ 0 };
+    glfwGetFramebufferSize(m_window.get(), &width, &height);
+
+    return { .width = static_cast<std::uint32_t>(width), .height = static_cast<std::uint32_t>(height) };
 }
 
 void Window::createWindowSurface(VkInstance instance, VkSurfaceKHR* surface) const

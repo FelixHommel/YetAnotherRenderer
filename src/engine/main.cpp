@@ -3,11 +3,13 @@
 #include "graphics/Device.hpp"
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
+#include "graphics/Swapchain.hpp"
 #include "graphics/Window.hpp"
 #include "voxels/VoxelDefinitions.hpp"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -189,7 +191,6 @@ public:
     App()
     {
         createCommandObjects();
-        createSwapchain();
         createVoxelResources();
         createOutputImage();
         createPipeline();
@@ -206,7 +207,7 @@ public:
             vkDestroyFence(m_device.handle(), frame.inFlight, nullptr);
         }
 
-        destroySwapchainResources();
+        destroyImage(m_output);
 
         vkDestroyPipeline(m_device.handle(), m_pipeline, nullptr);
         vkDestroyPipelineLayout(m_device.handle(), m_pipelineLayout, nullptr);
@@ -276,13 +277,7 @@ private:
     Instance m_instance;
     Surface m_surface{ m_instance, m_window };
     Device m_device{ m_instance, m_surface };
-
-    // Swapchain
-    VkSwapchainKHR m_swapchain{ VK_NULL_HANDLE };
-    VkFormat m_swapchainFormat{};
-    VkExtent2D m_swapchainExtent{};
-    std::vector<VkImage> m_swapchainImages;
-    std::vector<VkSemaphore> m_renderFinishedSem;
+    Swapchain m_swapchain{ m_device, m_surface, m_window.framebufferExtent() };
 
     // App
     std::array<Frame, ::FRAMES_IN_FLIGHT> m_frames;
@@ -322,92 +317,6 @@ private:
             chk(vkCreateSemaphore(m_device.handle(), &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
             chk(vkCreateFence(m_device.handle(), &fenceCI, nullptr, &m_frames.at(i).inFlight));
         }
-    }
-    void createSwapchain()
-    {
-        VkSurfaceCapabilitiesKHR surfaceCapabilities;
-        chk(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
-            m_device.physicalDevice(), m_surface.handle(), &surfaceCapabilities
-        ));
-        if((surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0u)
-            fatal("swapchain does not support TRANSFER_DST usage");
-
-        std::uint32_t surfaceFormatCount{ 0 };
-        vkGetPhysicalDeviceSurfaceFormatsKHR(
-            m_device.physicalDevice(), m_surface.handle(), &surfaceFormatCount, nullptr
-        );
-        std::vector<VkSurfaceFormatKHR> surfaceFormats(surfaceFormatCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(
-            m_device.physicalDevice(), m_surface.handle(), &surfaceFormatCount, surfaceFormats.data()
-        );
-
-        VkSurfaceFormatKHR chosenFormat{ surfaceFormats.front() };
-        for(const auto& format : surfaceFormats)
-        {
-            if((format.format == VK_FORMAT_B8G8R8A8_SRGB || format.format == VK_FORMAT_R8G8B8A8_SRGB)
-               && format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-            {
-                chosenFormat = format;
-                break;
-            }
-        }
-        m_swapchainFormat = chosenFormat.format;
-
-        VkFormatProperties formatProperties;
-        vkGetPhysicalDeviceFormatProperties(m_device.physicalDevice(), m_swapchainFormat, &formatProperties);
-        if((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) == 0u)
-            fatal("swapchain format cannot be a blit destination");
-
-        if(surfaceCapabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max())
-            m_swapchainExtent = surfaceCapabilities.currentExtent;
-        else
-        {
-            int width{};
-            int height{};
-            glfwGetFramebufferSize(m_window.handle(), &width, &height);
-
-            m_swapchainExtent.width = std::clamp(
-                static_cast<std::uint32_t>(width),
-                surfaceCapabilities.minImageExtent.width,
-                surfaceCapabilities.maxImageExtent.width
-            );
-            m_swapchainExtent.height = std::clamp(
-                static_cast<std::uint32_t>(height),
-                surfaceCapabilities.minImageExtent.height,
-                surfaceCapabilities.maxImageExtent.height
-            );
-        }
-
-        std::uint32_t imageCount{ surfaceCapabilities.minImageCount + 1 };
-        if(surfaceCapabilities.maxImageCount > 0)
-            imageCount = std::min(imageCount, surfaceCapabilities.maxImageCount);
-
-        VkSwapchainCreateInfoKHR swapchainCI{};
-        swapchainCI.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-        swapchainCI.surface = m_surface.handle();
-        swapchainCI.minImageCount = imageCount;
-        swapchainCI.imageFormat = m_swapchainFormat;
-        swapchainCI.imageColorSpace = chosenFormat.colorSpace;
-        swapchainCI.imageExtent = m_swapchainExtent;
-        swapchainCI.imageArrayLayers = 1;
-        swapchainCI.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        swapchainCI.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        swapchainCI.preTransform = surfaceCapabilities.currentTransform;
-        swapchainCI.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-        swapchainCI.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-        swapchainCI.clipped = VK_TRUE;
-        chk(vkCreateSwapchainKHR(m_device.handle(), &swapchainCI, nullptr, &m_swapchain));
-
-        std::uint32_t swapchainImageCount{ 0 };
-        vkGetSwapchainImagesKHR(m_device.handle(), m_swapchain, &swapchainImageCount, nullptr);
-        m_swapchainImages.resize(swapchainImageCount);
-        vkGetSwapchainImagesKHR(m_device.handle(), m_swapchain, &swapchainImageCount, m_swapchainImages.data());
-
-        m_renderFinishedSem.resize(swapchainImageCount);
-        VkSemaphoreCreateInfo semaphorCI{};
-        semaphorCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-        for(auto& sem : m_renderFinishedSem)
-            chk(vkCreateSemaphore(m_device.handle(), &semaphorCI, nullptr, &sem));
     }
     void createVoxelResources()
     {
@@ -481,10 +390,12 @@ private:
 
     void createOutputImage()
     {
+        const auto extent{ m_swapchain.extent() };
+
         m_output = createImage(
             VK_IMAGE_TYPE_2D,
             ::OUTPUT_FORMAT,
-            { .width = m_swapchainExtent.width, .height = m_swapchainExtent.height, .depth = 1 },
+            { .width = extent.width, .height = extent.height, .depth = 1 },
             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
         );
 
@@ -700,17 +611,6 @@ private:
         return image;
     }
 
-    void destroySwapchainResources()
-    {
-        destroyImage(m_output);
-
-        for(auto& sem : m_renderFinishedSem)
-            vkDestroySemaphore(m_device.handle(), sem, nullptr);
-        m_renderFinishedSem.clear();
-
-        vkDestroySwapchainKHR(m_device.handle(), m_swapchain, nullptr);
-        m_swapchain = VK_NULL_HANDLE;
-    }
     void destroyBuffer(Buffer& buffer)
     {
         vkDestroyBuffer(m_device.handle(), buffer.buffer, nullptr);
@@ -760,21 +660,20 @@ private:
         vkFreeCommandBuffers(m_device.handle(), m_device.commandPool(), 1, &cmdBuffer);
     }
 
-    void recreateSwapchain()
+    void onResize()
     {
-        int width{};
-        int height{};
-        glfwGetFramebufferSize(m_window.handle(), &width, &height);
+        auto extent{ m_window.framebufferExtent() };
 
-        while(width == 0 || height == 0)
+        while(extent.width == 0 || extent.height == 0)
         {
             glfwWaitEvents();
-            glfwGetFramebufferSize(m_window.handle(), &width, &height);
+            extent = m_window.framebufferExtent();
         }
 
         vkDeviceWaitIdle(m_device.handle());
-        destroySwapchainResources();
-        createSwapchain();
+        m_swapchain.recreate(extent);
+
+        destroyImage(m_output);
         createOutputImage();
         writeDescriptors();
     }
@@ -789,6 +688,8 @@ private:
         const glm::vec3 right{ glm::normalize(glm::cross(fwd, glm::vec3(0.f, 1.f, 0.f))) };
         const glm::vec3 up{ glm::cross(right, fwd) };
 
+        const auto extent{ m_swapchain.extent() };
+
         const PushConstants pushConstants{
             .camPos = glm::vec4(pos, 0.f),
             .camFwd = glm::vec4(fwd, 0.f),
@@ -796,7 +697,7 @@ private:
             .camUp = glm::vec4(up, 0.f),
             .params = glm::vec4(
                 std::tan(glm::radians(60.f) * 0.5f),
-                (static_cast<float>(m_swapchainExtent.width) / static_cast<float>(m_swapchainExtent.height)),
+                (static_cast<float>(extent.width) / static_cast<float>(extent.height)),
                 0.f,
                 0.f
             ),
@@ -810,7 +711,7 @@ private:
             cmdBuffer, m_pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(pushConstants), &pushConstants
         );
         // NOLINTNEXTLINE(readability-magic-numbers)
-        vkCmdDispatch(cmdBuffer, (m_swapchainExtent.width + 7) / 8, (m_swapchainExtent.height + 7) / 8, 1);
+        vkCmdDispatch(cmdBuffer, (extent.width + 7) / 8, (extent.height + 7) / 8, 1);
 
         imageBarrier(
             cmdBuffer,
@@ -848,13 +749,13 @@ private:
             .layerCount = 1,
         };
         blit.srcOffsets[1] = {
-            .x = static_cast<std::int32_t>(m_swapchainExtent.width),
-            .y = static_cast<std::int32_t>(m_swapchainExtent.height),
+            .x = static_cast<std::int32_t>(extent.width),
+            .y = static_cast<std::int32_t>(extent.height),
             .z = 1,
         };
         blit.dstOffsets[1] = {
-            .x = static_cast<std::int32_t>(m_swapchainExtent.width),
-            .y = static_cast<std::int32_t>(m_swapchainExtent.height),
+            .x = static_cast<std::int32_t>(extent.width),
+            .y = static_cast<std::int32_t>(extent.height),
             .z = 1,
         };
 
@@ -896,24 +797,12 @@ private:
         auto& frame{ m_frames.at(m_frameIndex) };
         chk(vkWaitForFences(m_device.handle(), 1, &frame.inFlight, VK_TRUE, std::numeric_limits<std::uint64_t>::max()));
 
-        std::uint32_t imageIndex{ 0 };
-        auto result{ vkAcquireNextImageKHR(
-            m_device.handle(),
-            m_swapchain,
-            std::numeric_limits<std::uint64_t>::max(),
-            frame.imageAvailableSem,
-            VK_NULL_HANDLE,
-            &imageIndex
-        ) };
-
-        if(result == VK_ERROR_OUT_OF_DATE_KHR)
+        const auto [imageIndex, acquireStatus]{ m_swapchain.acquire(frame.imageAvailableSem) };
+        if(acquireStatus == Swapchain::Status::OutOfDate)
         {
-            recreateSwapchain();
+            onResize();
             return;
         }
-
-        if(result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-            fatal("vkAcquireNextImageKHR failed");
 
         chk(vkResetFences(m_device.handle(), 1, &frame.inFlight));
         chk(vkResetCommandBuffer(frame.cmdBuffer, 0));
@@ -923,9 +812,11 @@ private:
         cmdBufferBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         chk(vkBeginCommandBuffer(frame.cmdBuffer, &cmdBufferBI));
 
-        recordCommands(frame.cmdBuffer, m_swapchainImages.at(imageIndex), deltaTime);
+        recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex), deltaTime);
 
         chk(vkEndCommandBuffer(frame.cmdBuffer));
+
+        const VkSemaphore& renderFinishedSem{ m_swapchain.renderFinishedSemaphore(imageIndex) };
 
         VkPipelineStageFlags waitStage{ VK_PIPELINE_STAGE_TRANSFER_BIT };
         VkSubmitInfo submitInfo{};
@@ -936,26 +827,14 @@ private:
         submitInfo.commandBufferCount = 1;
         submitInfo.pCommandBuffers = &frame.cmdBuffer;
         submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = &m_renderFinishedSem.at(imageIndex);
+        submitInfo.pSignalSemaphores = &renderFinishedSem;
         chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, frame.inFlight));
 
-        VkPresentInfoKHR presentInfo{};
-        presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-        presentInfo.waitSemaphoreCount = 1;
-        presentInfo.pWaitSemaphores = &m_renderFinishedSem.at(imageIndex);
-        presentInfo.swapchainCount = 1;
-        presentInfo.pSwapchains = &m_swapchain;
-        presentInfo.pImageIndices = &imageIndex;
-
-        result = vkQueuePresentKHR(m_device.queue(), &presentInfo);
-
-        if(result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_window.wasResized())
+        if(m_swapchain.present(imageIndex) != Swapchain::Status::Ok || m_window.wasResized())
         {
             m_window.resetResizedFlag();
-            recreateSwapchain();
+            onResize();
         }
-        else if(result != VK_SUCCESS)
-            fatal("vkQueuePresentKHR failed");
 
         m_frameIndex = (m_frameIndex + 1) % ::FRAMES_IN_FLIGHT;
     }

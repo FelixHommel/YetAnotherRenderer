@@ -8,6 +8,7 @@ add_executable(
     ./graphics/Instance.cpp
     ./graphics/Surface.cpp
     ./graphics/Device.cpp
+    ./graphics/Swapchain.cpp
 )
 
 target_sources(
@@ -21,6 +22,7 @@ target_sources(
                 ./graphics/Instance.hpp
                 ./graphics/Surface.hpp
                 ./graphics/Device.hpp
+                ./graphics/Swapchain.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
 
