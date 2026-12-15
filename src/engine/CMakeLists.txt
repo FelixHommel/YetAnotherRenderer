@@ -9,6 +9,7 @@ add_executable(
     ./graphics/Surface.cpp
     ./graphics/Device.cpp
     ./graphics/Swapchain.cpp
+    ./graphics/DescriptorSetLayout.cpp
 )
 
 target_sources(
@@ -23,6 +24,8 @@ target_sources(
                 ./graphics/Surface.hpp
                 ./graphics/Device.hpp
                 ./graphics/Swapchain.hpp
+                ./graphics/DescriptorSetLayout.hpp
+                ./utility/UniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
 
