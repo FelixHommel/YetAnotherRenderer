@@ -11,6 +11,7 @@ add_executable(
     ./graphics/Swapchain.cpp
     ./graphics/DescriptorSetLayout.cpp
     ./graphics/DescriptorPool.cpp
+    ./graphics/DescriptorWriter.cpp
 )
 
 target_sources(
@@ -27,6 +28,7 @@ target_sources(
                 ./graphics/Swapchain.hpp
                 ./graphics/DescriptorSetLayout.hpp
                 ./graphics/DescriptorPool.hpp
+                ./graphics/DescriptorWriter.hpp
                 ./utility/UniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
