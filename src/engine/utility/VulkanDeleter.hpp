@@ -1,5 +1,7 @@
 #pragma once
 
+#include "utility/VulkanHandleTraits.hpp"
+
 #include <vulkan/vulkan_core.h>
 
 namespace yar
@@ -10,17 +12,13 @@ namespace yar
 /// Can be used for any deletion function that follows the following calling syntax:
 ///     vkDestroyObject(VkDevice, VkObject, const VkAllocationCallbacks*);
 ///
-/// \tparam Destroy The exact Vulkan function that is called on destruction
-template<auto Destroy>
+/// \tparam Handle The type of the Vulkan object that is deleted
+template<typename Handle>
 struct VulkanDeleter
 {
     VkDevice device{ VK_NULL_HANDLE };
 
-    template<typename Handle>
-    void operator()(Handle handle) const noexcept
-    {
-        Destroy(device, handle, nullptr);
-    }
+    void operator()(Handle handle) const noexcept { VulkanHandlerTraits<Handle>::destroy(device, handle, nullptr); }
 };
 
 } // namespace yar

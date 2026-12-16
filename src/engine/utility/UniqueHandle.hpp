@@ -13,7 +13,7 @@ namespace yar
 ///
 /// \tparam Handle The Vulkan object that is managed by the \ref UniqueHandle
 /// \tparam Deleter The destruction behavior that is used to dispose of the \p Handle
-template<typename Handle, typename Deleter>
+template<typename Handle, typename Deleter = VulkanDeleter<Handle>>
 class UniqueHandle
 {
 public:
@@ -60,15 +60,15 @@ private:
     [[no_unique_address]] Deleter m_deleter{};
 };
 
-using UniqueDescriptorPool = UniqueHandle<VkDescriptorPool, VulkanDeleter<vkDestroyDescriptorPool>>;
-using UniqueSetLayout = UniqueHandle<VkDescriptorSetLayout, VulkanDeleter<vkDestroyDescriptorSetLayout>>;
-using UniquePipelineLayout = UniqueHandle<VkPipelineLayout, VulkanDeleter<vkDestroyPipelineLayout>>;
-using UniquePipeline = UniqueHandle<VkPipeline, VulkanDeleter<vkDestroyPipeline>>;
-using UniqueShaderModule = UniqueHandle<VkShaderModule, VulkanDeleter<vkDestroyShaderModule>>;
-using UniqueImage = UniqueHandle<VkImage, VulkanDeleter<vkDestroyImage>>;
-using UniqueImageView = UniqueHandle<VkImageView, VulkanDeleter<vkDestroyImageView>>;
-using UniqueBuffer = UniqueHandle<VkBuffer, VulkanDeleter<vkDestroyBuffer>>;
-using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory, VulkanDeleter<vkFreeMemory>>;
+using UniqueDescriptorPool = UniqueHandle<VkDescriptorPool>;
+using UniqueSetLayout = UniqueHandle<VkDescriptorSetLayout>;
+using UniquePipelineLayout = UniqueHandle<VkPipelineLayout>;
+using UniquePipeline = UniqueHandle<VkPipeline>;
+using UniqueShaderModule = UniqueHandle<VkShaderModule>;
+using UniqueImage = UniqueHandle<VkImage>;
+using UniqueImageView = UniqueHandle<VkImageView>;
+using UniqueBuffer = UniqueHandle<VkBuffer>;
+using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory>;
 
 } // namespace yar
 
