@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <spdlog/spdlog.h>
 #include <vulkan/vk_platform.h>
