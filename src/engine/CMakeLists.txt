@@ -52,7 +52,7 @@ endif()
 
 target_compile_options(
     ${NAME}
-    INTERFACE $<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS}>
+    PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS}>
 )
 
 target_link_libraries(
