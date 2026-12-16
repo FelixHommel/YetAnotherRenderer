@@ -29,6 +29,7 @@
 #include <glm/trigonometric.hpp>
 #include <spdlog/common.h>
 #include <spdlog/spdlog.h>
+#include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
 
 #if !defined(SHADER_DIR)
@@ -380,7 +381,8 @@ private:
             VK_IMAGE_TYPE_2D,
             ::OUTPUT_FORMAT,
             { .width = extent.width, .height = extent.height, .depth = 1 },
-            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
+            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+            VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT
         );
 
         VkCommandBuffer cmdBuffer{ beginOneTime() };

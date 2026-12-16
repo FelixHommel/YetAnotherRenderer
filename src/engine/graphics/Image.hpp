@@ -14,7 +14,14 @@ class Image
 {
 public:
     Image() = default;
-    Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage);
+    Image(
+        const Device& device,
+        VkImageType type,
+        VkFormat format,
+        VkExtent3D extent,
+        VkImageUsageFlags usage,
+        VmaAllocationCreateFlags vmaFlags = 0
+    );
 
     [[nodiscard]] VkImage handle() const noexcept { return m_image.get(); }
     [[nodiscard]] VkImageView view() const noexcept { return m_imageView.get(); }

@@ -9,7 +9,14 @@
 namespace yar
 {
 
-Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage)
+Image::Image(
+    const Device& device,
+    VkImageType type,
+    VkFormat format,
+    VkExtent3D extent,
+    VkImageUsageFlags usage,
+    VmaAllocationCreateFlags vmaFlags
+)
     : m_device{ device.handle() }
 {
     VkImageCreateInfo imageCI{};
@@ -27,6 +34,7 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
 
     VmaAllocationCreateInfo allocCI{};
     allocCI.usage = VMA_MEMORY_USAGE_AUTO;
+    allocCI.flags = vmaFlags;
 
     VkImage image{ VK_NULL_HANDLE };
     VmaAllocation allocation{ VK_NULL_HANDLE };
