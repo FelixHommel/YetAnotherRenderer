@@ -2,11 +2,44 @@
 #include "VulkanCheck.hpp"
 #include "graphics/Device.hpp"
 
-#include <utility>
 #include <vulkan/vulkan_core.h>
+
+#include <utility>
 
 namespace yar
 {
+
+Image Image::create(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage)
+{
+    return { device, type, format, extent, usage };
+}
+
+Image::~Image()
+{
+    destroy();
+}
+
+Image::Image(Image&& other) noexcept
+    : m_device{ std::exchange(other.m_device, VK_NULL_HANDLE) }
+    , m_image{ std::exchange(other.m_image, VK_NULL_HANDLE) }
+    , m_memory{ std::exchange(other.m_memory, VK_NULL_HANDLE) }
+    , m_imageView{ std::exchange(other.m_imageView, VK_NULL_HANDLE) }
+{}
+
+Image& Image::operator=(Image&& other) noexcept
+{
+    if(this == &other)
+        return *this;
+
+    destroy();
+
+    m_device = std::exchange(other.m_device, VK_NULL_HANDLE);
+    m_image = std::exchange(other.m_image, VK_NULL_HANDLE);
+    m_memory = std::exchange(other.m_memory, VK_NULL_HANDLE);
+    m_imageView = std::exchange(other.m_imageView, VK_NULL_HANDLE);
+
+    return *this;
+}
 
 Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage)
     : m_device{ device.handle() }
@@ -50,40 +83,11 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
     chk(vkCreateImageView(m_device, &imageViewCI, nullptr, &m_imageView));
 }
 
-Image::~Image()
-{
-    destroy();
-}
-
-Image::Image(Image&& other) noexcept
-    : m_device{ std::exchange(other.m_device, VK_NULL_HANDLE) }
-    , m_image{ std::exchange(other.m_image, VK_NULL_HANDLE) }
-    , m_memory{ std::exchange(other.m_memory, VK_NULL_HANDLE) }
-    , m_imageView{ std::exchange(other.m_imageView, VK_NULL_HANDLE) }
-{}
-
-Image& Image::operator=(Image&& other) noexcept
-{
-    if(this == &other)
-        return *this;
-
-    destroy();
-
-    m_device = std::exchange(other.m_device, VK_NULL_HANDLE);
-    m_image = std::exchange(other.m_image, VK_NULL_HANDLE);
-    m_memory = std::exchange(other.m_memory, VK_NULL_HANDLE);
-    m_imageView = std::exchange(other.m_imageView, VK_NULL_HANDLE);
-
-    return *this;
-}
-
-Image Image::create(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage)
-{
-    return { device, type, format, extent, usage };
-}
-
 void Image::destroy()
 {
+    if(m_device == VK_NULL_HANDLE)
+        return;
+
     vkDestroyImageView(m_device, m_imageView, nullptr);
     vkDestroyImage(m_device, m_image, nullptr);
     vkFreeMemory(m_device, m_memory, nullptr);
