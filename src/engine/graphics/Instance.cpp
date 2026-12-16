@@ -43,7 +43,7 @@ Instance::Instance()
 
     bool validation{ false };
 
-#if !defined(NDEBUG)
+#if YAR_DEBUG
     std::uint32_t layerPropertiesCount{ 0 };
     vkEnumerateInstanceLayerProperties(&layerPropertiesCount, nullptr);
     std::vector<VkLayerProperties> layerProperties(layerPropertiesCount);
