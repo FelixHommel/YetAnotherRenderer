@@ -23,11 +23,12 @@ layout(push_constant) uniform PC {
 /// \param hitT How many cells the ray had to travel until it hit something
 ///
 /// \returns *true* if the ray hit something, *false* otherwise
-bool traceGrid(vec3 ro, vec3 rd, out ivec3 hitCell, out vec3 hitNormal, out float hitT)
+bool traceGrid(vec3 ro, vec3 rd, out ivec3 hitCell, out vec3 hitNormal, out float hitT, out uint colorIndex)
 {
     hitCell = ivec3(0);
     hitNormal = vec3(0.0, 1.0, 0.0);
     hitT = 0.0;
+    colorIndex = 0;
 
     ivec3 size = imageSize(uVoxels);
 
@@ -75,10 +76,12 @@ bool traceGrid(vec3 ro, vec3 rd, out ivec3 hitCell, out vec3 hitNormal, out floa
     int maxSteps = size.x + size.y + size.z;
     for(int i = 0; i < maxSteps; i++)
     {
-        if(imageLoad(uVoxels, cell).r != 0u)
+        uint potentialIndex = imageLoad(uVoxels, cell).r;
+        if(potentialIndex != 0u)
         {
             hitCell = cell;
             hitT = t;
+            colorIndex = potentialIndex;
             return true;
         }
 
@@ -139,10 +142,11 @@ void main()
     ivec3 cell;
     vec3 normal;
     float t;
+    uint colorIndex;
 
-    if(traceGrid(ro, rd, cell, normal, t))
+    if(traceGrid(ro, rd, cell, normal, t, colorIndex))
     {
-        vec3 albedo = uPalette.colors[imageLoad(uVoxels, cell).r].rgb;
+        vec3 albedo = uPalette.colors[colorIndex].rgb;
         vec3 sunDir = normalize(vec3(0.5, 1.0, 0.3));
         float diffuse = max(dot(normal, sunDir), 0.0);
         
