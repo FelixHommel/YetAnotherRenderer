@@ -202,7 +202,7 @@ void Application::createCommandObjects()
     cmdBufferAI.commandPool = m_device.commandPool();
     cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     cmdBufferAI.commandBufferCount = static_cast<std::uint32_t>(cmdBuffers.size());
-    chk(vkAllocateCommandBuffers(m_device.handle(), &cmdBufferAI, cmdBuffers.data()));
+    yar::chk(vkAllocateCommandBuffers(m_device.handle(), &cmdBufferAI, cmdBuffers.data()));
 
     VkSemaphoreCreateInfo semaphoreCI{};
     semaphoreCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -213,8 +213,8 @@ void Application::createCommandObjects()
     for(std::size_t i{ 0 }; i < m_frames.size(); ++i)
     {
         m_frames.at(i).cmdBuffer = cmdBuffers.at(i);
-        chk(vkCreateSemaphore(m_device.handle(), &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
-        chk(vkCreateFence(m_device.handle(), &fenceCI, nullptr, &m_frames.at(i).inFlight));
+        yar::chk(vkCreateSemaphore(m_device.handle(), &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
+        yar::chk(vkCreateFence(m_device.handle(), &fenceCI, nullptr, &m_frames.at(i).inFlight));
     }
 }
 
@@ -222,16 +222,16 @@ void Application::createVoxelResources()
 {
     std::vector<std::uint8_t> scene{ ::makeScene() };
 
-    Buffer staging{
-        Buffer(m_device, scene.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Buffer::MemoryUsage::HostVisible)
+    yar::Buffer staging{
+        yar::Buffer(m_device, scene.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, yar::Buffer::MemoryUsage::HostVisible)
     };
 
     staging.upload(scene);
 
-    m_voxels = Image(
+    m_voxels = yar::Image(
         m_device,
         VK_IMAGE_TYPE_3D,
-        voxels::VOXEL_FORMAT,
+        yar::voxels::VOXEL_FORMAT,
         { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM },
         VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
     );
@@ -274,7 +274,9 @@ void Application::createVoxelResources()
 
     m_device.endOneTime(cmdBuffer);
 
-    m_palette = Buffer(m_device, ::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Buffer::MemoryUsage::HostVisible);
+    m_palette = yar::Buffer(
+        m_device, ::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, yar::Buffer::MemoryUsage::HostVisible
+    );
 
     m_palette.upload(makePalette());
 }
@@ -283,7 +285,7 @@ void Application::createOutputImage()
 {
     const auto extent{ m_swapchain.extent() };
 
-    m_output = Image(
+    m_output = yar::Image(
         m_device,
         VK_IMAGE_TYPE_2D,
         ::OUTPUT_FORMAT,
@@ -310,7 +312,7 @@ void Application::createOutputImage()
 
 void Application::writeDescriptors()
 {
-    DescriptorWriter{}
+    yar::DescriptorWriter{}
         .storageImage(bindings::OUTPUT, m_output.descriptorInfo())
         .storageImage(bindings::VOXELS, m_voxels.descriptorInfo())
         .uniformBuffer(bindings::PALETTE, m_palette.descriptorInfo())
@@ -446,26 +448,28 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
 void Application::drawFrame(float deltaTime)
 {
     auto& frame{ m_frames.at(m_frameIndex) };
-    chk(vkWaitForFences(m_device.handle(), 1, &frame.inFlight, VK_TRUE, std::numeric_limits<std::uint64_t>::max()));
+    yar::chk(
+        vkWaitForFences(m_device.handle(), 1, &frame.inFlight, VK_TRUE, std::numeric_limits<std::uint64_t>::max())
+    );
 
     const auto [imageIndex, acquireStatus]{ m_swapchain.acquire(frame.imageAvailableSem) };
-    if(acquireStatus == Swapchain::Status::OutOfDate)
+    if(acquireStatus == yar::Swapchain::Status::OutOfDate)
     {
         onResize();
         return;
     }
 
-    chk(vkResetFences(m_device.handle(), 1, &frame.inFlight));
-    chk(vkResetCommandBuffer(frame.cmdBuffer, 0));
+    yar::chk(vkResetFences(m_device.handle(), 1, &frame.inFlight));
+    yar::chk(vkResetCommandBuffer(frame.cmdBuffer, 0));
 
     VkCommandBufferBeginInfo cmdBufferBI{};
     cmdBufferBI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     cmdBufferBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    chk(vkBeginCommandBuffer(frame.cmdBuffer, &cmdBufferBI));
+    yar::chk(vkBeginCommandBuffer(frame.cmdBuffer, &cmdBufferBI));
 
     recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex), deltaTime);
 
-    chk(vkEndCommandBuffer(frame.cmdBuffer));
+    yar::chk(vkEndCommandBuffer(frame.cmdBuffer));
 
     const VkSemaphore& renderFinishedSem{ m_swapchain.renderFinishedSemaphore(imageIndex) };
 
@@ -479,9 +483,9 @@ void Application::drawFrame(float deltaTime)
     submitInfo.pCommandBuffers = &frame.cmdBuffer;
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pSignalSemaphores = &renderFinishedSem;
-    chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, frame.inFlight));
+    yar::chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, frame.inFlight));
 
-    if(m_swapchain.present(imageIndex) != Swapchain::Status::Ok || m_window.wasResized())
+    if(m_swapchain.present(imageIndex) != yar::Swapchain::Status::Ok || m_window.wasResized())
     {
         m_window.resetResizedFlag();
         onResize();

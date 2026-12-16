@@ -1,3 +1,5 @@
+#pragma once
+
 #include "graphics/Buffer.hpp"
 #include "graphics/ComputePipeline.hpp"
 #include "graphics/DescriptorPool.hpp"
@@ -13,13 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 
-#include <GLFW/glfw3.h>
-#include <glm/geometric.hpp>
 #include <glm/glm.hpp>
-#include <glm/trigonometric.hpp>
-#include <spdlog/common.h>
-#include <spdlog/spdlog.h>
-#include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
 
 #if !defined(SHADER_DIR)
@@ -45,8 +41,6 @@ constexpr std::uint32_t VOXELS{ 1 };
 constexpr std::uint32_t PALETTE{ 2 };
 
 } // namespace bindings
-
-using namespace yar;
 
 class Application
 {
@@ -92,23 +86,23 @@ private:
         .size = sizeof(PushConstants),
     };
 
-    Window m_window{ WINDOW_WIDTH, WINDOW_HEIGHT, "voxel compute" };
-    Instance m_instance;
-    Surface m_surface{ m_instance, m_window };
-    Device m_device{ m_instance, m_surface };
-    Swapchain m_swapchain{ m_device, m_surface, m_window.framebufferExtent() };
+    yar::Window m_window{ WINDOW_WIDTH, WINDOW_HEIGHT, "voxel compute" };
+    yar::Instance m_instance;
+    yar::Surface m_surface{ m_instance, m_window };
+    yar::Device m_device{ m_instance, m_surface };
+    yar::Swapchain m_swapchain{ m_device, m_surface, m_window.framebufferExtent() };
 
     // App
     std::array<Frame, FRAMES_IN_FLIGHT> m_frames;
     std::uint32_t m_frameIndex{ 0 };
 
-    Image m_voxels;
-    Image m_output;
-    Buffer m_palette;
+    yar::Image m_voxels;
+    yar::Image m_output;
+    yar::Buffer m_palette;
 
-    DescriptorSetLayout m_setLayout{ m_device, DESCRIPTOR_BINDINGS };
-    DescriptorPool m_descriptorPool{ m_device, m_setLayout.poolSizes(1), 1 };
-    ComputePipeline m_pipeline{
+    yar::DescriptorSetLayout m_setLayout{ m_device, DESCRIPTOR_BINDINGS };
+    yar::DescriptorPool m_descriptorPool{ m_device, m_setLayout.poolSizes(1), 1 };
+    yar::ComputePipeline m_pipeline{
         m_device, std::filesystem::path(SHADER_DIR) / "voxel.comp.spv", m_setLayout, PUSH_CONSTANT_RANGE
     };
     VkDescriptorSet m_descriptorSet{ m_descriptorPool.allocate(m_setLayout) };
