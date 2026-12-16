@@ -23,8 +23,6 @@ public:
     [[nodiscard]] VkDescriptorSet allocate(const DescriptorSetLayout& layout) const;
 
 private:
-    using UniqueDescriptorPool = UniqueHandle<VkDescriptorPool, vkDestroyDescriptorPool>;
-
     VkDevice m_device{ VK_NULL_HANDLE };
 
     UniqueDescriptorPool m_pool;

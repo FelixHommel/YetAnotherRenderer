@@ -26,7 +26,7 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
 
     VkImage image{ VK_NULL_HANDLE };
     chk(vkCreateImage(m_device, &imageCI, nullptr, &image));
-    m_image = UniqueImage{ m_device, image };
+    m_image = UniqueImage{ image, m_device };
 
     VkMemoryRequirements memRequirements;
     vkGetImageMemoryRequirements(m_device, m_image.get(), &memRequirements);
@@ -38,7 +38,7 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
 
     VkDeviceMemory memory{ VK_NULL_HANDLE };
     chk(vkAllocateMemory(m_device, &memAI, nullptr, &memory));
-    m_memory = UniqueDeviceMemory{ m_device, memory };
+    m_memory = UniqueDeviceMemory{ memory, m_device };
 
     chk(vkBindImageMemory(m_device, m_image.get(), m_memory.get(), 0));
 
@@ -57,7 +57,7 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
 
     VkImageView imageView{ VK_NULL_HANDLE };
     chk(vkCreateImageView(m_device, &imageViewCI, nullptr, &imageView));
-    m_imageView = UniqueImageView{ m_device, imageView };
+    m_imageView = UniqueImageView{ imageView, m_device };
 }
 
 } // namespace yar

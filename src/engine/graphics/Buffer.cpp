@@ -39,7 +39,7 @@ Buffer::Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage
 
     VkBuffer buffer{ VK_NULL_HANDLE };
     chk(vkCreateBuffer(m_device, &bufferCI, nullptr, &buffer));
-    m_buffer = UniqueBuffer{ m_device, buffer };
+    m_buffer = UniqueBuffer{ buffer, m_device };
 
     VkMemoryRequirements memRequirements;
     vkGetBufferMemoryRequirements(m_device, m_buffer.get(), &memRequirements);
@@ -51,7 +51,7 @@ Buffer::Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage
 
     VkDeviceMemory memory{ VK_NULL_HANDLE };
     chk(vkAllocateMemory(m_device, &memoryAI, nullptr, &memory));
-    m_memory = UniqueDeviceMemory{ m_device, memory };
+    m_memory = UniqueDeviceMemory{ memory, m_device };
 
     chk(vkBindBufferMemory(m_device, m_buffer.get(), m_memory.get(), 0));
 

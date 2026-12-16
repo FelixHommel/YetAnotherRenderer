@@ -37,10 +37,6 @@ public:
     }
 
 private:
-    using UniquePipelineLayout = UniqueHandle<VkPipelineLayout, vkDestroyPipelineLayout>;
-    using UniquePipeline = UniqueHandle<VkPipeline, vkDestroyPipeline>;
-    using UniqueShaderModule = UniqueHandle<VkShaderModule, vkDestroyShaderModule>;
-
     VkShaderStageFlags m_pushStage;
     std::uint32_t m_pushSize;
 

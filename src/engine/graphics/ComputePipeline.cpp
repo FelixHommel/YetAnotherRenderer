@@ -3,6 +3,7 @@
 #include "VulkanCheck.hpp"
 #include "graphics/DescriptorSetLayout.hpp"
 #include "graphics/Device.hpp"
+#include "utility/UniqueHandle.hpp"
 
 #include <spdlog/spdlog.h>
 #include <vulkan/vulkan_core.h>
@@ -60,7 +61,7 @@ ComputePipeline::ComputePipeline(
 
     VkPipelineLayout pipelineLayout{ VK_NULL_HANDLE };
     chk(vkCreatePipelineLayout(device.handle(), &pipelineLayoutCI, nullptr, &pipelineLayout));
-    m_layout = UniquePipelineLayout{ device.handle(), pipelineLayout };
+    m_layout = UniquePipelineLayout{ pipelineLayout, device.handle() };
 
     const auto spirv{ ::readSpirv(spirvPath) };
     VkShaderModuleCreateInfo shaderModuleCI{};
@@ -70,7 +71,7 @@ ComputePipeline::ComputePipeline(
 
     VkShaderModule rawShaderModule{ VK_NULL_HANDLE };
     chk(vkCreateShaderModule(device.handle(), &shaderModuleCI, nullptr, &rawShaderModule));
-    const UniqueShaderModule shaderModule{ device.handle(), rawShaderModule };
+    const UniqueShaderModule shaderModule{ rawShaderModule, device.handle() };
 
     VkPipelineShaderStageCreateInfo computeStageCI{};
     computeStageCI.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -85,7 +86,7 @@ ComputePipeline::ComputePipeline(
 
     VkPipeline pipeline{ VK_NULL_HANDLE };
     chk(vkCreateComputePipelines(device.handle(), VK_NULL_HANDLE, 1, &computePipelineCI, nullptr, &pipeline));
-    m_pipeline = UniquePipeline{ device.handle(), pipeline };
+    m_pipeline = UniquePipeline{ pipeline, device.handle() };
 }
 
 void ComputePipeline::bind(VkCommandBuffer cmdBuffer, VkDescriptorSet set) const

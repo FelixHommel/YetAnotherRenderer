@@ -24,8 +24,6 @@ public:
     [[nodiscard]] std::vector<VkDescriptorPoolSize> poolSizes(std::uint32_t setCount) const;
 
 private:
-    using UniqueSetLayout = UniqueHandle<VkDescriptorSetLayout, vkDestroyDescriptorSetLayout>;
-
     UniqueSetLayout m_layout;
     std::vector<VkDescriptorSetLayoutBinding> m_bindings;
 };
