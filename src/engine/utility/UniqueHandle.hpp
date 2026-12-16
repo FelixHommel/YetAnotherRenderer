@@ -51,6 +51,8 @@ private:
     Handle m_handle{ VK_NULL_HANDLE };
 };
 
+using UniqueImage = UniqueHandle<VkImage, vkDestroyImage>;
+using UniqueImageView = UniqueHandle<VkImageView, vkDestroyImageView>;
 using UniqueBuffer = UniqueHandle<VkBuffer, vkDestroyBuffer>;
 using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory, vkFreeMemory>;
 

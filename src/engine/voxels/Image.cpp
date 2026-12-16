@@ -1,10 +1,9 @@
 #include "Image.hpp"
 #include "VulkanCheck.hpp"
 #include "graphics/Device.hpp"
+#include "utility/UniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
-
-#include <utility>
 
 namespace yar
 {
@@ -24,21 +23,28 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
     imageCI.usage = usage;
     imageCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     imageCI.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    chk(vkCreateImage(m_device, &imageCI, nullptr, &m_image));
+
+    VkImage image{ VK_NULL_HANDLE };
+    chk(vkCreateImage(m_device, &imageCI, nullptr, &image));
+    m_image = UniqueImage{ m_device, image };
 
     VkMemoryRequirements memRequirements;
-    vkGetImageMemoryRequirements(m_device, m_image, &memRequirements);
+    vkGetImageMemoryRequirements(m_device, m_image.get(), &memRequirements);
 
     VkMemoryAllocateInfo memAI{};
     memAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     memAI.allocationSize = memRequirements.size;
     memAI.memoryTypeIndex = device.findMemoryType(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    chk(vkAllocateMemory(m_device, &memAI, nullptr, &m_memory));
-    chk(vkBindImageMemory(m_device, m_image, m_memory, 0));
+
+    VkDeviceMemory memory{ VK_NULL_HANDLE };
+    chk(vkAllocateMemory(m_device, &memAI, nullptr, &memory));
+    m_memory = UniqueDeviceMemory{ m_device, memory };
+
+    chk(vkBindImageMemory(m_device, m_image.get(), m_memory.get(), 0));
 
     VkImageViewCreateInfo imageViewCI{};
     imageViewCI.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    imageViewCI.image = m_image;
+    imageViewCI.image = m_image.get();
     imageViewCI.viewType = (type == VK_IMAGE_TYPE_3D) ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D;
     imageViewCI.format = format;
     imageViewCI.subresourceRange = {
@@ -48,43 +54,10 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
         .baseArrayLayer = 0,
         .layerCount = 1,
     };
-    chk(vkCreateImageView(m_device, &imageViewCI, nullptr, &m_imageView));
-}
 
-Image::~Image()
-{
-    destroy();
-}
-
-Image::Image(Image&& other) noexcept
-    : m_device{ std::exchange(other.m_device, VK_NULL_HANDLE) }
-    , m_image{ std::exchange(other.m_image, VK_NULL_HANDLE) }
-    , m_memory{ std::exchange(other.m_memory, VK_NULL_HANDLE) }
-    , m_imageView{ std::exchange(other.m_imageView, VK_NULL_HANDLE) }
-{}
-
-Image& Image::operator=(Image&& other) noexcept
-{
-    if(this == &other)
-        return *this;
-
-    destroy();
-
-    m_device = std::exchange(other.m_device, VK_NULL_HANDLE);
-    m_image = std::exchange(other.m_image, VK_NULL_HANDLE);
-    m_memory = std::exchange(other.m_memory, VK_NULL_HANDLE);
-    m_imageView = std::exchange(other.m_imageView, VK_NULL_HANDLE);
-
-    return *this;
-}
-void Image::destroy()
-{
-    if(m_device == VK_NULL_HANDLE)
-        return;
-
-    vkDestroyImageView(m_device, m_imageView, nullptr);
-    vkDestroyImage(m_device, m_image, nullptr);
-    vkFreeMemory(m_device, m_memory, nullptr);
+    VkImageView imageView{ VK_NULL_HANDLE };
+    chk(vkCreateImageView(m_device, &imageViewCI, nullptr, &imageView));
+    m_imageView = UniqueImageView{ m_device, imageView };
 }
 
 } // namespace yar

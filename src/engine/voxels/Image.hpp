@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graphics/Device.hpp"
+#include "utility/UniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
 
@@ -11,27 +12,18 @@ namespace yar
 class Image
 {
 public:
-    Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage);
     Image() = default;
-    ~Image();
+    Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage);
 
-    Image(const Image&) = delete;
-    Image& operator=(const Image&) = delete;
-
-    Image(Image&& other) noexcept;
-    Image& operator=(Image&& other) noexcept;
-
-    [[nodiscard]] VkImage handle() const noexcept { return m_image; }
-    [[nodiscard]] VkImageView view() const noexcept { return m_imageView; }
+    [[nodiscard]] VkImage handle() const noexcept { return m_image.get(); }
+    [[nodiscard]] VkImageView view() const noexcept { return m_imageView.get(); }
 
 private:
     VkDevice m_device{ VK_NULL_HANDLE };
 
-    VkImage m_image{ VK_NULL_HANDLE };
-    VkDeviceMemory m_memory{ VK_NULL_HANDLE };
-    VkImageView m_imageView{ VK_NULL_HANDLE };
-
-    void destroy();
+    UniqueDeviceMemory m_memory;
+    UniqueImage m_image;
+    UniqueImageView m_imageView;
 };
 
 } // namespace yar
