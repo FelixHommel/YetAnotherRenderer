@@ -12,6 +12,7 @@ add_executable(
     ./graphics/DescriptorSetLayout.cpp
     ./graphics/DescriptorPool.cpp
     ./graphics/DescriptorWriter.cpp
+    ./graphics/ComputePipeline.cpp
 )
 
 target_sources(
@@ -29,6 +30,7 @@ target_sources(
                 ./graphics/DescriptorSetLayout.hpp
                 ./graphics/DescriptorPool.hpp
                 ./graphics/DescriptorWriter.hpp
+                ./graphics/ComputePipeline.hpp
                 ./utility/UniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
