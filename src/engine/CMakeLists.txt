@@ -14,6 +14,7 @@ add_executable(
     ./graphics/DescriptorWriter.cpp
     ./graphics/ComputePipeline.cpp
     ./voxels/Image.cpp
+    ./voxels/Buffer.cpp
 )
 
 target_sources(
@@ -35,6 +36,7 @@ target_sources(
                 ./utility/UniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
                 ./voxels/Image.hpp
+                ./voxels/Buffer.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)

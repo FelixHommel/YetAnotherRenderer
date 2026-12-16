@@ -8,6 +8,7 @@
 #include "graphics/Surface.hpp"
 #include "graphics/Swapchain.hpp"
 #include "graphics/Window.hpp"
+#include "voxels/Buffer.hpp"
 #include "voxels/Image.hpp"
 #include "voxels/VoxelDefinitions.hpp"
 
@@ -47,12 +48,6 @@ constexpr auto COLORS_PER_PALETTE{ 256uz };
 constexpr std::uint32_t GRID_DIM{ 128 }; ///< The voxel grid has a dimension of GRID_DIM^3
 constexpr std::uint32_t FRAMES_IN_FLIGHT{ 2 };
 constexpr VkFormat OUTPUT_FORMAT{ VK_FORMAT_R8G8B8A8_UNORM };
-
-struct Buffer
-{
-    VkBuffer buffer{ VK_NULL_HANDLE };
-    VkDeviceMemory memory{ VK_NULL_HANDLE };
-};
 
 struct PushConstants
 {
@@ -137,19 +132,21 @@ std::vector<std::uint8_t> makeScene()
     return voxels;
 }
 
-void fillPallete(ColorPalette& out)
+ColorPalette makePalette()
 {
+    ColorPalette result;
+
     // NOLINTBEGIN(readability-magic-numbers): For the purpose of generating a color palette magic numbers are fine.
     for(std::size_t i{ 0 }; i < COLORS_PER_PALETTE; ++i)
     {
-        out.at(i)[0] = out.at(i)[1] = out.at(i)[2] = 0.5f;
-        out.at(i)[3] = 1.f;
+        result.at(i)[0] = result.at(i)[1] = result.at(i)[2] = 0.5f;
+        result.at(i)[3] = 1.f;
     }
 
-    const auto set{ [&out](std::size_t i, float r, float g, float b) {
-        out.at(i)[0] = r;
-        out.at(i)[1] = g;
-        out.at(i)[2] = b;
+    const auto set{ [&result](std::size_t i, float r, float g, float b) {
+        result.at(i)[0] = r;
+        result.at(i)[1] = g;
+        result.at(i)[2] = b;
     } };
 
     set(1, 0.3f, 0.3f, 0.32f);
@@ -157,6 +154,8 @@ void fillPallete(ColorPalette& out)
     set(3, 0.85f, 0.2f, 0.15f);
     set(4, 0.9f, 0.75f, 0.2f);
     // NOLINTEND(readability-magic-numbers)
+
+    return result;
 }
 
 void imageBarrier(
@@ -213,9 +212,6 @@ public:
             vkDestroySemaphore(m_device.handle(), frame.imageAvailableSem, nullptr);
             vkDestroyFence(m_device.handle(), frame.inFlight, nullptr);
         }
-
-        vkUnmapMemory(m_device.handle(), m_palette.memory);
-        destroyBuffer(m_palette);
     }
 
     App(const App&) = delete;
@@ -283,7 +279,6 @@ private:
     Image m_voxels;
     Image m_output;
     Buffer m_palette;
-    void* m_paletteMapped{ nullptr };
 
     DescriptorSetLayout m_setLayout{ m_device, ::DESCRIPTOR_BINDINGS };
     DescriptorPool m_descriptorPool{ m_device, m_setLayout.poolSizes(1), 1 };
@@ -318,16 +313,16 @@ private:
     void createVoxelResources()
     {
         std::vector<std::uint8_t> scene{ ::makeScene() };
-        Buffer staging{ createBuffer(
+
+        Buffer staging{ Buffer::create(
+            m_device,
             scene.size(),
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
         ) };
 
-        void* pStagingMemory{ nullptr };
-        chk(vkMapMemory(m_device.handle(), staging.memory, 0, VK_WHOLE_SIZE, 0, &pStagingMemory));
-        std::memcpy(pStagingMemory, scene.data(), scene.size());
-        vkUnmapMemory(m_device.handle(), staging.memory);
+        staging.upload(scene);
+        staging.unmap();
 
         m_voxels = Image::create(
             m_device,
@@ -359,7 +354,7 @@ private:
         };
         region.imageExtent = { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM };
         vkCmdCopyBufferToImage(
-            cmdBuffer, staging.buffer, m_voxels.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
+            cmdBuffer, staging.handle(), m_voxels.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
         );
 
         imageBarrier(
@@ -374,16 +369,15 @@ private:
         );
 
         endOneTime(cmdBuffer);
-        destroyBuffer(staging);
 
-        m_palette = createBuffer(
+        m_palette = Buffer::create(
+            m_device,
             ::PALETTE_BYTES,
             VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
         );
 
-        chk(vkMapMemory(m_device.handle(), m_palette.memory, 0, VK_WHOLE_SIZE, 0, &m_paletteMapped));
-        fillPallete(*static_cast<ColorPalette*>(m_paletteMapped));
+        m_palette.upload(makePalette());
     }
 
     void createOutputImage()
@@ -418,40 +412,8 @@ private:
         DescriptorWriter{}
             .storageImage(bindings::OUTPUT, m_output.view())
             .storageImage(bindings::VOXELS, m_voxels.view())
-            .uniformBuffer(bindings::PALETTE, m_palette.buffer, ::PALETTE_BYTES)
+            .uniformBuffer(bindings::PALETTE, m_palette.handle(), ::PALETTE_BYTES)
             .update(m_device, m_descriptorSet);
-    }
-
-    Buffer createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties)
-    {
-        Buffer b;
-
-        VkBufferCreateInfo bufferCI{};
-        bufferCI.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        bufferCI.size = size;
-        bufferCI.usage = usage;
-        bufferCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        chk(vkCreateBuffer(m_device.handle(), &bufferCI, nullptr, &b.buffer));
-
-        VkMemoryRequirements memRequirements;
-        vkGetBufferMemoryRequirements(m_device.handle(), b.buffer, &memRequirements);
-
-        VkMemoryAllocateInfo memoryAI{};
-        memoryAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        memoryAI.allocationSize = memRequirements.size;
-        memoryAI.memoryTypeIndex = m_device.findMemoryType(memRequirements.memoryTypeBits, properties);
-        chk(vkAllocateMemory(m_device.handle(), &memoryAI, nullptr, &b.memory));
-        chk(vkBindBufferMemory(m_device.handle(), b.buffer, b.memory, 0));
-
-        return b;
-    }
-
-    void destroyBuffer(Buffer& buffer)
-    {
-        vkDestroyBuffer(m_device.handle(), buffer.buffer, nullptr);
-        vkFreeMemory(m_device.handle(), buffer.memory, nullptr);
-
-        buffer = {};
     }
 
     VkCommandBuffer beginOneTime()
