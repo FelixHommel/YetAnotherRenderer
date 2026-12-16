@@ -108,7 +108,7 @@ bool traceGrid(vec3 ro, vec3 rd, out ivec3 hitCell, out vec3 hitNormal, out floa
         }
 
         // The ray left the grid
-        if(any(lessThan(cell, ivec3(0))) || any(greaterThan(cell, size)))
+        if(any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, size)))
             break;
     }
 
