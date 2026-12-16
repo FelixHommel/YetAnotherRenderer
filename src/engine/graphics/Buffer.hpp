@@ -1,7 +1,7 @@
 #pragma once
 
 #include "graphics/Device.hpp"
-#include "utility/UniqueHandle.hpp"
+#include "utility/VmaUniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
 
@@ -31,14 +31,14 @@ public:
 
     template<typename T>
         requires std::is_trivially_copyable_v<T> && (!std::ranges::range<T>)
-    void upload(const T& data, std::size_t offset = 0)
+    void upload(const T& data, VkDeviceSize offset = 0)
     {
         uploadImpl(&data, sizeof(T), offset);
     }
 
     template<std::ranges::contiguous_range R>
         requires std::ranges::sized_range<R> && std::is_trivially_copyable_v<std::ranges::range_value_t<R>>
-    void upload(const R& range, std::size_t offset = 0)
+    void upload(const R& range, VkDeviceSize offset = 0)
     {
         uploadImpl(std::ranges::data(range), std::ranges::size(range) * sizeof(std::ranges::range_value_t<R>), offset);
     }
@@ -47,8 +47,6 @@ private:
     VkDevice m_device{ VK_NULL_HANDLE };
 
     VkDeviceSize m_size{ 0 };
-    void* m_mapped{ nullptr };
-    VmaAllocation m_allocation{ VK_NULL_HANDLE };
     UniqueVmaBuffer m_buffer;
 
     void uploadImpl(const void* data, std::size_t bytes, std::size_t offset);

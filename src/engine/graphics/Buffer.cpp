@@ -2,14 +2,10 @@
 #include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
 #include "graphics/Device.hpp"
-#include "utility/UniqueHandle.hpp"
+#include "utility/VmaUniqueHandle.hpp"
 
 #include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
-
-#include <cstddef>
-#include <cstring> // For std::memcpy
-#include <iterator>
 
 namespace
 {
@@ -20,10 +16,9 @@ constexpr VmaMemoryUsage toVmaUsage(yar::Buffer::MemoryUsage usage)
     {
         using enum yar::Buffer::MemoryUsage;
 
-    case HostVisible:
-        return VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
     case DeviceLocal:
         return VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    case HostVisible:
     default:
         return VMA_MEMORY_USAGE_AUTO;
     }
@@ -60,26 +55,21 @@ Buffer::Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage
     allocCI.usage = toVmaUsage(memoryUsage);
     allocCI.flags = toVmaFlags(memoryUsage);
 
-    VmaAllocationInfo allocInfo{};
-
     VkBuffer buffer{ VK_NULL_HANDLE };
-    chk(vmaCreateBuffer(device.allocator(), &bufferCI, &allocCI, &buffer, &m_allocation, &allocInfo));
-    m_buffer = UniqueVmaBuffer{ buffer, device.allocator(), m_allocation };
-
-    if(allocInfo.pMappedData != nullptr)
-        m_mapped = allocInfo.pMappedData;
+    VmaAllocation allocation{ VK_NULL_HANDLE };
+    chk(vmaCreateBuffer(device.allocator(), &bufferCI, &allocCI, &buffer, &allocation, nullptr));
+    m_buffer = UniqueVmaBuffer{ device.allocator(), buffer, allocation };
 }
 
-void Buffer::uploadImpl(const void* data, std::size_t bytes, std::size_t offset)
+void Buffer::uploadImpl(const void* data, VkDeviceSize bytes, VkDeviceSize offset)
 {
-    if(m_mapped == nullptr)
-        fatal("Only MemoryUsage::HostVisible buffers can be uploaded to directly; use a staging buffer");
+    if(!m_buffer)
+        fatal("Cannot upload to an empty buffer");
 
     if(offset + bytes > m_size)
         fatal("Buffer is not big enough to store this amount of data");
 
-    auto* destination{ std::next(static_cast<std::byte*>(m_mapped), static_cast<std::ptrdiff_t>(offset)) };
-    std::memcpy(destination, data, bytes);
+    chk(vmaCopyMemoryToAllocation(m_buffer.allocator(), data, m_buffer.allocation(), offset, bytes));
 }
 
 } // namespace yar

@@ -39,7 +39,7 @@ target_sources(
                 ./utility/UniqueHandle.hpp
                 ./utility/VulkanDeleter.hpp
                 ./utility/VulkanHandleTraits.hpp
-                ./utility/VmaDeleter.hpp
+                ./utility/VmaUniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
 

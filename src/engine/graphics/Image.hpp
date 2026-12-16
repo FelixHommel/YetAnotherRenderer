@@ -2,6 +2,7 @@
 
 #include "graphics/Device.hpp"
 #include "utility/UniqueHandle.hpp"
+#include "utility/VmaUniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
 
@@ -21,8 +22,6 @@ public:
 private:
     VkDevice m_device{ VK_NULL_HANDLE };
 
-    UniqueDeviceMemory m_memory;
-    VmaAllocation m_allocation{ VK_NULL_HANDLE };
     UniqueVmaImage m_image;
     UniqueImageView m_imageView;
 };

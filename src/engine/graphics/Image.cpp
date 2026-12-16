@@ -2,6 +2,7 @@
 #include "VulkanCheck.hpp"
 #include "graphics/Device.hpp"
 #include "utility/UniqueHandle.hpp"
+#include "utility/VmaUniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
 
@@ -28,8 +29,9 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
     allocCI.usage = VMA_MEMORY_USAGE_AUTO;
 
     VkImage image{ VK_NULL_HANDLE };
-    chk(vmaCreateImage(device.allocator(), &imageCI, &allocCI, &image, &m_allocation, nullptr));
-    m_image = UniqueVmaImage{ image, device.allocator(), m_allocation };
+    VmaAllocation allocation{ VK_NULL_HANDLE };
+    chk(vmaCreateImage(device.allocator(), &imageCI, &allocCI, &image, &allocation, nullptr));
+    m_image = UniqueVmaImage{ device.allocator(), image, allocation };
 
     VkImageViewCreateInfo imageViewCI{};
     imageViewCI.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
