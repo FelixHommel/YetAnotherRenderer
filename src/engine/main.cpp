@@ -8,6 +8,7 @@
 #include "graphics/Surface.hpp"
 #include "graphics/Swapchain.hpp"
 #include "graphics/Window.hpp"
+#include "voxels/Image.hpp"
 #include "voxels/VoxelDefinitions.hpp"
 
 #include <array>
@@ -46,13 +47,6 @@ constexpr auto COLORS_PER_PALETTE{ 256uz };
 constexpr std::uint32_t GRID_DIM{ 128 }; ///< The voxel grid has a dimension of GRID_DIM^3
 constexpr std::uint32_t FRAMES_IN_FLIGHT{ 2 };
 constexpr VkFormat OUTPUT_FORMAT{ VK_FORMAT_R8G8B8A8_UNORM };
-
-struct Image
-{
-    VkImage image{ VK_NULL_HANDLE };
-    VkDeviceMemory memory{ VK_NULL_HANDLE };
-    VkImageView imageView{ VK_NULL_HANDLE };
-};
 
 struct Buffer
 {
@@ -220,11 +214,8 @@ public:
             vkDestroyFence(m_device.handle(), frame.inFlight, nullptr);
         }
 
-        destroyImage(m_output);
-
         vkUnmapMemory(m_device.handle(), m_palette.memory);
         destroyBuffer(m_palette);
-        destroyImage(m_voxels);
     }
 
     App(const App&) = delete;
@@ -338,7 +329,8 @@ private:
         std::memcpy(pStagingMemory, scene.data(), scene.size());
         vkUnmapMemory(m_device.handle(), staging.memory);
 
-        m_voxels = createImage(
+        m_voxels = Image::create(
+            m_device,
             VK_IMAGE_TYPE_3D,
             voxels::VOXEL_FORMAT,
             { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM },
@@ -349,7 +341,7 @@ private:
 
         imageBarrier(
             cmdBuffer,
-            m_voxels.image,
+            m_voxels.handle(),
             VK_IMAGE_LAYOUT_UNDEFINED,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
@@ -367,12 +359,12 @@ private:
         };
         region.imageExtent = { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM };
         vkCmdCopyBufferToImage(
-            cmdBuffer, staging.buffer, m_voxels.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
+            cmdBuffer, staging.buffer, m_voxels.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
         );
 
         imageBarrier(
             cmdBuffer,
-            m_voxels.image,
+            m_voxels.handle(),
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
             VK_IMAGE_LAYOUT_GENERAL,
             VK_PIPELINE_STAGE_TRANSFER_BIT,
@@ -398,7 +390,8 @@ private:
     {
         const auto extent{ m_swapchain.extent() };
 
-        m_output = createImage(
+        m_output = Image::create(
+            m_device,
             VK_IMAGE_TYPE_2D,
             ::OUTPUT_FORMAT,
             { .width = extent.width, .height = extent.height, .depth = 1 },
@@ -408,7 +401,7 @@ private:
         VkCommandBuffer cmdBuffer{ beginOneTime() };
         imageBarrier(
             cmdBuffer,
-            m_output.image,
+            m_output.handle(),
             VK_IMAGE_LAYOUT_UNDEFINED,
             VK_IMAGE_LAYOUT_GENERAL,
             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
@@ -423,8 +416,8 @@ private:
     void writeDescriptors()
     {
         DescriptorWriter{}
-            .storageImage(bindings::OUTPUT, m_output.imageView)
-            .storageImage(bindings::VOXELS, m_voxels.imageView)
+            .storageImage(bindings::OUTPUT, m_output.view())
+            .storageImage(bindings::VOXELS, m_voxels.view())
             .uniformBuffer(bindings::PALETTE, m_palette.buffer, ::PALETTE_BYTES)
             .update(m_device, m_descriptorSet);
     }
@@ -453,66 +446,12 @@ private:
         return b;
     }
 
-    Image createImage(VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage)
-    {
-        Image image;
-
-        VkImageCreateInfo imageCI{};
-        imageCI.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-        imageCI.imageType = type;
-        imageCI.format = format;
-        imageCI.extent = extent;
-        imageCI.mipLevels = 1;
-        imageCI.arrayLayers = 1;
-        imageCI.samples = VK_SAMPLE_COUNT_1_BIT;
-        imageCI.tiling = VK_IMAGE_TILING_OPTIMAL;
-        imageCI.usage = usage;
-        imageCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        imageCI.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        chk(vkCreateImage(m_device.handle(), &imageCI, nullptr, &image.image));
-
-        VkMemoryRequirements memRequirements;
-        vkGetImageMemoryRequirements(m_device.handle(), image.image, &memRequirements);
-
-        VkMemoryAllocateInfo memAI{};
-        memAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        memAI.allocationSize = memRequirements.size;
-        memAI.memoryTypeIndex
-            = m_device.findMemoryType(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        chk(vkAllocateMemory(m_device.handle(), &memAI, nullptr, &image.memory));
-        chk(vkBindImageMemory(m_device.handle(), image.image, image.memory, 0));
-
-        VkImageViewCreateInfo imageViewCI{};
-        imageViewCI.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-        imageViewCI.image = image.image;
-        imageViewCI.viewType = (type == VK_IMAGE_TYPE_3D) ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D;
-        imageViewCI.format = format;
-        imageViewCI.subresourceRange = {
-            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-            .baseMipLevel = 0,
-            .levelCount = 1,
-            .baseArrayLayer = 0,
-            .layerCount = 1,
-        };
-        chk(vkCreateImageView(m_device.handle(), &imageViewCI, nullptr, &image.imageView));
-
-        return image;
-    }
-
     void destroyBuffer(Buffer& buffer)
     {
         vkDestroyBuffer(m_device.handle(), buffer.buffer, nullptr);
         vkFreeMemory(m_device.handle(), buffer.memory, nullptr);
 
         buffer = {};
-    }
-    void destroyImage(Image& image)
-    {
-        vkDestroyImageView(m_device.handle(), image.imageView, nullptr);
-        vkDestroyImage(m_device.handle(), image.image, nullptr);
-        vkFreeMemory(m_device.handle(), image.memory, nullptr);
-
-        image = {};
     }
 
     VkCommandBuffer beginOneTime()
@@ -561,7 +500,6 @@ private:
         vkDeviceWaitIdle(m_device.handle());
         m_swapchain.recreate(extent);
 
-        destroyImage(m_output);
         createOutputImage();
         writeDescriptors();
     }
@@ -599,7 +537,7 @@ private:
 
         imageBarrier(
             cmdBuffer,
-            m_output.image,
+            m_output.handle(),
             VK_IMAGE_LAYOUT_GENERAL,
             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
@@ -645,7 +583,7 @@ private:
 
         vkCmdBlitImage(
             cmdBuffer,
-            m_output.image,
+            m_output.handle(),
             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
             swapchainImage,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -666,7 +604,7 @@ private:
         );
         imageBarrier(
             cmdBuffer,
-            m_output.image,
+            m_output.handle(),
             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
             VK_IMAGE_LAYOUT_GENERAL,
             VK_PIPELINE_STAGE_TRANSFER_BIT,
