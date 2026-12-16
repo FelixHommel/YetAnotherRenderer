@@ -3,6 +3,7 @@
     "glfw3",
     "glm",
     "spdlog",
-    "vulkan"
+    "vulkan",
+    "vulkan-memory-allocator"
   ]
 }

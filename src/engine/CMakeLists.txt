@@ -4,6 +4,7 @@ include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 add_executable(
     ${NAME}
     ./main.cpp
+    ./external/VmaImplementation.cpp
     ./graphics/Window.cpp
     ./graphics/Instance.cpp
     ./graphics/Surface.cpp
@@ -55,7 +56,12 @@ target_compile_options(
 
 target_link_libraries(
     ${NAME}
-    PRIVATE glfw glm::glm spdlog::spdlog Vulkan::Vulkan
+    PRIVATE
+        glfw
+        glm::glm
+        GPUOpen::VulkanMemoryAllocator
+        spdlog::spdlog
+        Vulkan::Vulkan
 )
 target_include_directories(${NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
