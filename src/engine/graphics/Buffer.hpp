@@ -28,6 +28,12 @@ public:
     Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage, MemoryUsage memoryUsage);
 
     [[nodiscard]] VkBuffer handle() const noexcept { return m_buffer.get(); }
+    [[nodiscard]] VkDescriptorBufferInfo descriptorInfo(
+        VkDeviceSize size = VK_WHOLE_SIZE, VkDeviceSize offset = 0
+    ) const noexcept
+    {
+        return { .buffer = m_buffer.get(), .offset = offset, .range = size };
+    }
 
     template<typename T>
         requires std::is_trivially_copyable_v<T> && (!std::ranges::range<T>)

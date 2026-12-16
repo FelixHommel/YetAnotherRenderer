@@ -24,6 +24,19 @@ DescriptorWriter& DescriptorWriter::storageImage(std::uint32_t binding, VkImageV
     return *this;
 }
 
+DescriptorWriter& DescriptorWriter::storageImage(std::uint32_t binding, VkDescriptorImageInfo imageInfo)
+{
+    Entry entry{
+        .binding = binding,
+        .type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+        .info = std::move(imageInfo),
+    };
+
+    m_entries.push_back(std::move(entry));
+
+    return *this;
+}
+
 DescriptorWriter& DescriptorWriter::uniformBuffer(
     std::uint32_t binding, VkBuffer buffer, VkDeviceSize range, VkDeviceSize offset
 )
@@ -32,6 +45,19 @@ DescriptorWriter& DescriptorWriter::uniformBuffer(
         .binding = binding,
         .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
         .info = VkDescriptorBufferInfo{ .buffer = buffer, .offset = offset, .range = range },
+    };
+
+    m_entries.push_back(std::move(entry));
+
+    return *this;
+}
+
+DescriptorWriter& DescriptorWriter::uniformBuffer(std::uint32_t binding, VkDescriptorBufferInfo bufferInfo)
+{
+    Entry entry{
+        .binding = binding,
+        .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .info = std::move(bufferInfo),
     };
 
     m_entries.push_back(std::move(entry));

@@ -25,6 +25,10 @@ public:
 
     [[nodiscard]] VkImage handle() const noexcept { return m_image.get(); }
     [[nodiscard]] VkImageView view() const noexcept { return m_imageView.get(); }
+    [[nodiscard]] VkDescriptorImageInfo descriptorInfo() const noexcept
+    {
+        return { .sampler = nullptr, .imageView = m_imageView.get(), .imageLayout = VK_IMAGE_LAYOUT_GENERAL };
+    }
 
 private:
     VkDevice m_device{ VK_NULL_HANDLE };

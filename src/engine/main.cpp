@@ -404,9 +404,9 @@ private:
     void writeDescriptors()
     {
         DescriptorWriter{}
-            .storageImage(bindings::OUTPUT, m_output.view())
-            .storageImage(bindings::VOXELS, m_voxels.view())
-            .uniformBuffer(bindings::PALETTE, m_palette.handle(), ::PALETTE_BYTES)
+            .storageImage(bindings::OUTPUT, m_output.descriptorInfo())
+            .storageImage(bindings::VOXELS, m_voxels.descriptorInfo())
+            .uniformBuffer(bindings::PALETTE, m_palette.descriptorInfo())
             .update(m_device, m_descriptorSet);
     }
 
