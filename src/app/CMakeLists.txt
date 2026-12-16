@@ -19,7 +19,10 @@ target_compile_options(
     PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS}>
 )
 
-target_link_libraries(${NAME} PRIVATE YetAnotherRendererEngine spdlog::spdlog)
+target_link_libraries(
+    ${NAME}
+    PRIVATE YetAnotherRendererEngine glm::glm spdlog::spdlog
+)
 target_include_directories(${NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_compile_definitions(

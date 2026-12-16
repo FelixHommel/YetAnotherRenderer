@@ -56,8 +56,8 @@ target_compile_options(
 
 target_link_libraries(
     ${NAME}
-    PUBLIC Vulkan::Vulkan
-    PRIVATE glfw glm::glm GPUOpen::VulkanMemoryAllocator
+    PUBLIC Vulkan::Vulkan glfw GPUOpen::VulkanMemoryAllocator
+    PRIVATE spdlog::spdlog
 )
 target_include_directories(${NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
