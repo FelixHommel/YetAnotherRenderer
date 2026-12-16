@@ -3,6 +3,7 @@
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
 
+#include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
 
 #include <cstdint>
@@ -29,6 +30,7 @@ public:
     [[nodiscard]] VkPhysicalDevice physicalDevice() const noexcept { return m_physicalDevice; }
     [[nodiscard]] VkQueue queue() const noexcept { return m_queue; }
     [[nodiscard]] std::uint32_t queueFamily() const noexcept { return m_queueFamily; }
+    [[nodiscard]] VmaAllocator allocator() const noexcept { return m_allocator; }
     [[nodiscard]] VkCommandPool commandPool() const noexcept { return m_cmdPool; }
 
     [[nodiscard]] std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const;
@@ -44,10 +46,13 @@ private:
     std::uint32_t m_queueFamily{ 0 };
     VkQueue m_queue{ VK_NULL_HANDLE };
 
+    VmaAllocator m_allocator{ VK_NULL_HANDLE };
+
     VkCommandPool m_cmdPool{ VK_NULL_HANDLE };
 
     void pickPhysicalDevice(const Surface& surface);
     void createDevice();
+    void createAllocator();
     void createCommandPool();
 
     std::vector<VkPhysicalDevice> getAllPhysicalDevices();

@@ -5,6 +5,10 @@
 #include "graphics/Surface.hpp"
 #include "voxels/VoxelDefinitions.hpp"
 
+#include <spdlog/spdlog.h>
+#include <vk_mem_alloc.h>
+#include <vulkan/vulkan_core.h>
+
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -12,9 +16,6 @@
 #include <span>
 #include <utility>
 #include <vector>
-
-#include <spdlog/spdlog.h>
-#include <vulkan/vulkan_core.h>
 
 namespace
 {
@@ -73,6 +74,7 @@ Device::Device(const Instance& instance, const Surface& surface) : m_instance{ i
 {
     pickPhysicalDevice(surface);
     createDevice();
+    createAllocator();
     createCommandPool();
 
     spdlog::trace("Successfully created a device");
@@ -90,6 +92,7 @@ Device::Device(Device&& other) noexcept
     , m_memoryProperties{ std::exchange(other.m_memoryProperties, {}) }
     , m_queueFamily{ std::exchange(other.m_queueFamily, 0) }
     , m_queue{ std::exchange(other.m_queue, VK_NULL_HANDLE) }
+    , m_allocator{ std::exchange(other.m_allocator, VK_NULL_HANDLE) }
     , m_cmdPool{ std::exchange(other.m_cmdPool, VK_NULL_HANDLE) }
 {}
 Device& Device::operator=(Device&& other) noexcept
@@ -105,6 +108,7 @@ Device& Device::operator=(Device&& other) noexcept
     m_memoryProperties = std::exchange(other.m_memoryProperties, {});
     m_queueFamily = std::exchange(other.m_queueFamily, 0);
     m_queue = std::exchange(other.m_queue, VK_NULL_HANDLE);
+    m_allocator = std::exchange(other.m_allocator, VK_NULL_HANDLE);
     m_cmdPool = std::exchange(other.m_cmdPool, VK_NULL_HANDLE);
 
     return *this;
@@ -192,6 +196,22 @@ void Device::createDevice()
     vkGetDeviceQueue(m_device, m_queueFamily, 0, &m_queue);
 }
 
+void Device::createAllocator()
+{
+    VmaVulkanFunctions functions{};
+    functions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
+    functions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
+
+    VmaAllocatorCreateInfo allocatorCI{};
+    allocatorCI.instance = m_instance;
+    allocatorCI.physicalDevice = m_physicalDevice;
+    allocatorCI.device = m_device;
+    allocatorCI.pVulkanFunctions = &functions;
+    allocatorCI.vulkanApiVersion = Instance::apiVersion();
+    allocatorCI.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+    chk(vmaCreateAllocator(&allocatorCI, &m_allocator));
+}
+
 void Device::createCommandPool()
 {
     VkCommandPoolCreateInfo cmdPoolCI{};
@@ -217,8 +237,11 @@ std::vector<VkPhysicalDevice> Device::getAllPhysicalDevices()
 
 void Device::destroy()
 {
-    if(m_device != VK_NULL_HANDLE)
-        vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
+    if(m_device == VK_NULL_HANDLE)
+        return;
+
+    vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
+    vmaDestroyAllocator(m_allocator);
 
     vkDestroyDevice(m_device, nullptr);
 }

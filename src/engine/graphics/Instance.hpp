@@ -20,8 +20,11 @@ public:
     Instance& operator=(Instance&& other) noexcept;
 
     [[nodiscard]] VkInstance handle() const { return m_instance; }
+    [[nodiscard]] static auto apiVersion() noexcept { return API_VERSION; }
 
 private:
+    static constexpr auto API_VERSION{ VK_API_VERSION_1_4 };
+
     VkInstance m_instance{ VK_NULL_HANDLE };
     VkDebugUtilsMessengerEXT m_debugMessenger{ VK_NULL_HANDLE };
 
