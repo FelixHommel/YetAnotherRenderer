@@ -324,7 +324,7 @@ private:
 
         staging.upload(scene);
 
-        m_voxels = Image::create(
+        m_voxels = Image(
             m_device,
             VK_IMAGE_TYPE_3D,
             voxels::VOXEL_FORMAT,
@@ -385,7 +385,7 @@ private:
     {
         const auto extent{ m_swapchain.extent() };
 
-        m_output = Image::create(
+        m_output = Image(
             m_device,
             VK_IMAGE_TYPE_2D,
             ::OUTPUT_FORMAT,

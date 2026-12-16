@@ -11,10 +11,7 @@ namespace yar
 class Image
 {
 public:
-    static Image create(
-        const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage
-    );
-
+    Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage);
     Image() = default;
     ~Image();
 
@@ -28,8 +25,6 @@ public:
     [[nodiscard]] VkImageView view() const noexcept { return m_imageView; }
 
 private:
-    Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D extent, VkImageUsageFlags usage);
-
     VkDevice m_device{ VK_NULL_HANDLE };
 
     VkImage m_image{ VK_NULL_HANDLE };
