@@ -136,6 +136,11 @@ void Device::pickPhysicalDevice(const Surface& surface)
 
     for(int highScore{ -1 }; const auto& physicalDevice : allPhysicalDevices)
     {
+        VkPhysicalDeviceProperties physicalDeviceProperties{};
+        vkGetPhysicalDeviceProperties(physicalDevice, &physicalDeviceProperties);
+        if(physicalDeviceProperties.apiVersion < Instance::apiVersion())
+            continue;
+
         if(!hasSwapchainExtension(physicalDevice))
             continue;
 
