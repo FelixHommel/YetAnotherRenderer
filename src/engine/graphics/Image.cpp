@@ -56,7 +56,7 @@ Image::Image(
 
     VkImageView imageView{ VK_NULL_HANDLE };
     chk(vkCreateImageView(m_device, &imageViewCI, nullptr, &imageView));
-    m_imageView = UniqueImageView{ imageView, m_device };
+    m_imageView = UniqueImageView{ m_device, imageView };
 }
 
 } // namespace yar

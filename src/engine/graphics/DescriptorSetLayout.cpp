@@ -22,7 +22,7 @@ DescriptorSetLayout::DescriptorSetLayout(const Device& device, std::span<const V
 
     VkDescriptorSetLayout layout{ VK_NULL_HANDLE };
     chk(vkCreateDescriptorSetLayout(device.handle(), &layoutCI, nullptr, &layout));
-    m_layout = UniqueSetLayout{ layout, device.handle() };
+    m_layout = UniqueSetLayout{ device.handle(), layout };
 }
 
 std::vector<VkDescriptorPoolSize> DescriptorSetLayout::poolSizes(std::uint32_t setCount) const

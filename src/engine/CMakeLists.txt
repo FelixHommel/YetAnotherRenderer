@@ -37,8 +37,6 @@ target_sources(
                 ./graphics/Image.hpp
                 ./graphics/Buffer.hpp
                 ./utility/UniqueHandle.hpp
-                ./utility/VulkanDeleter.hpp
-                ./utility/VulkanHandleTraits.hpp
                 ./utility/VmaUniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
 )

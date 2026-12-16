@@ -22,7 +22,7 @@ DescriptorPool::DescriptorPool(const Device& device, std::span<const VkDescripto
 
     VkDescriptorPool pool{ VK_NULL_HANDLE };
     chk(vkCreateDescriptorPool(m_device, &descriptorPoolCI, nullptr, &pool));
-    m_pool = UniqueDescriptorPool{ pool, m_device };
+    m_pool = UniqueDescriptorPool{ m_device, pool };
 }
 
 VkDescriptorSet DescriptorPool::allocate(const DescriptorSetLayout& layout) const

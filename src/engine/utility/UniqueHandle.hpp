@@ -1,7 +1,5 @@
 #pragma once
 
-#include "utility/VulkanDeleter.hpp"
-
 #include <vulkan/vulkan_core.h>
 
 #include <utility>
@@ -12,23 +10,20 @@ namespace yar
 /// \brief Owns and manages a Vulkan object and disposes of it once \ref UniqueHandle goes out of scope.
 ///
 /// \tparam Handle The Vulkan object that is managed by the \ref UniqueHandle
-/// \tparam Deleter The destruction behavior that is used to dispose of the \p Handle
-template<typename Handle, typename Deleter = VulkanDeleter<Handle>>
+template<typename Handle, auto Destroy>
 class UniqueHandle
 {
 public:
     UniqueHandle() = default;
-    UniqueHandle(Handle handle, Deleter deleter) noexcept : m_handle{ handle }, m_deleter{ std::move(deleter) } {}
-    template<typename... Args>
-    explicit UniqueHandle(Handle handle, Args&&... args) : m_handle{ handle }, m_deleter{ std::forward<Args>(args)... }
-    {}
+    UniqueHandle(VkDevice device, Handle handle) noexcept : m_device{ device }, m_handle{ handle } {}
     ~UniqueHandle() { reset(); }
 
     UniqueHandle(const UniqueHandle&) = delete;
     UniqueHandle& operator=(const UniqueHandle&) = delete;
 
     UniqueHandle(UniqueHandle&& other) noexcept
-        : m_handle{ std::exchange(other.m_handle, VK_NULL_HANDLE) }, m_deleter{ std::move(other.m_deleter) }
+        : m_device{ std::exchange(other.m_device, VK_NULL_HANDLE) }
+        , m_handle{ std::exchange(other.m_handle, VK_NULL_HANDLE) }
     {}
     UniqueHandle& operator=(UniqueHandle&& other) noexcept
     {
@@ -37,8 +32,8 @@ public:
 
         reset();
 
+        m_device = std::exchange(other.m_device, VK_NULL_HANDLE);
         m_handle = std::exchange(other.m_handle, VK_NULL_HANDLE);
-        m_deleter = std::move(other.m_deleter);
 
         return *this;
     }
@@ -48,27 +43,28 @@ public:
 
     void reset() noexcept
     {
-        if(m_handle == VK_NULL_HANDLE)
+        if(m_device == VK_NULL_HANDLE || m_handle == VK_NULL_HANDLE)
             return;
 
-        m_deleter(m_handle);
+        Destroy(m_device, m_handle, nullptr);
+
         m_handle = VK_NULL_HANDLE;
     }
 
 private:
+    VkDevice m_device{ VK_NULL_HANDLE };
     Handle m_handle{ VK_NULL_HANDLE };
-    [[no_unique_address]] Deleter m_deleter{};
 };
 
-using UniqueDescriptorPool = UniqueHandle<VkDescriptorPool>;
-using UniqueSetLayout = UniqueHandle<VkDescriptorSetLayout>;
-using UniquePipelineLayout = UniqueHandle<VkPipelineLayout>;
-using UniquePipeline = UniqueHandle<VkPipeline>;
-using UniqueShaderModule = UniqueHandle<VkShaderModule>;
-using UniqueImage = UniqueHandle<VkImage>;
-using UniqueImageView = UniqueHandle<VkImageView>;
-using UniqueBuffer = UniqueHandle<VkBuffer>;
-using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory>;
+using UniqueDescriptorPool = UniqueHandle<VkDescriptorPool, vkDestroyDescriptorPool>;
+using UniqueSetLayout = UniqueHandle<VkDescriptorSetLayout, vkDestroyDescriptorSetLayout>;
+using UniquePipelineLayout = UniqueHandle<VkPipelineLayout, vkDestroyPipelineLayout>;
+using UniquePipeline = UniqueHandle<VkPipeline, vkDestroyPipeline>;
+using UniqueShaderModule = UniqueHandle<VkShaderModule, vkDestroyShaderModule>;
+using UniqueImage = UniqueHandle<VkImage, vkDestroyImage>;
+using UniqueImageView = UniqueHandle<VkImageView, vkDestroyImageView>;
+using UniqueBuffer = UniqueHandle<VkBuffer, vkDestroyBuffer>;
+using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory, vkFreeMemory>;
 
 } // namespace yar
 
