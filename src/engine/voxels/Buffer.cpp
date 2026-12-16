@@ -55,6 +55,9 @@ void Buffer::uploadImpl(const void* data, std::size_t bytes, std::size_t offset)
     if(bytes + offset > m_size)
         fatal("Buffer is not big enough to store this amount of data");
 
+    if(m_mapped == nullptr)
+        fatal("Buffer is located in non host-visible memory; Data cannot be uploaded to it");
+
     if(offset != 0)
     {
         auto* memOffset{ std::next(static_cast<std::byte*>(m_mapped), static_cast<std::ptrdiff_t>(offset)) };
