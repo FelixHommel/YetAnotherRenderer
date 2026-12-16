@@ -45,16 +45,17 @@ public:
     void unmap();
 
     template<typename T>
-        requires std::is_trivially_copyable_v<T> && (!std::ranges::contiguous_range<T>)
+        requires std::is_trivially_copyable_v<T> && (!std::ranges::range<T>)
     void upload(const T& data)
     {
         uploadImpl(&data, sizeof(T));
     }
 
-    template<std::ranges::contiguous_range T>
-    void upload(const T& range)
+    template<std::ranges::contiguous_range R>
+        requires std::ranges::sized_range<R> && std::is_trivially_copyable_v<std::ranges::range_value_t<R>>
+    void upload(const R& range)
     {
-        uploadImpl(range.data(), range.size());
+        uploadImpl(std::ranges::data(range), std::ranges::size(range) * sizeof(std::ranges::range_value_t<R>));
     }
 
 private:
