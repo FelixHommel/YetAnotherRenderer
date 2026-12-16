@@ -196,7 +196,6 @@ void Device::createDevice()
     physicalDeviceFeatures12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     physicalDeviceFeatures12.pNext = &physicalDeviceFeatures13;
     physicalDeviceFeatures12.timelineSemaphore = VK_TRUE;
-    physicalDeviceFeatures12.bufferDeviceAddress = VK_TRUE;
 
     VkPhysicalDeviceFeatures2 physicalDeviceFeatures{};
     physicalDeviceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
@@ -228,7 +227,6 @@ void Device::createAllocator()
     allocatorCI.device = m_device;
     allocatorCI.pVulkanFunctions = &functions;
     allocatorCI.vulkanApiVersion = Instance::apiVersion();
-    allocatorCI.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
     chk(vmaCreateAllocator(&allocatorCI, &m_allocator));
 }
 
