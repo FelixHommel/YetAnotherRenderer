@@ -10,16 +10,25 @@
 #include <cstring> // For std::memcpy
 #include <iterator>
 
+namespace
+{
+
+constexpr VkMemoryPropertyFlags requiredProperties(yar::Buffer::MemoryUsage usage)
+{
+    using enum yar::Buffer::MemoryUsage;
+
+    if(usage == HostVisible)
+        return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
+    return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+}
+
+} // namespace
+
 namespace yar
 {
 
-Buffer::Buffer(
-    const Device& device,
-    VkDeviceSize size,
-    VkBufferUsageFlags usage,
-    VkMemoryPropertyFlags properties,
-    MemoryUsage memoryUsage
-)
+Buffer::Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage, MemoryUsage memoryUsage)
     : m_device{ device.handle() }, m_size{ size }
 {
     VkBufferCreateInfo bufferCI{};
@@ -38,7 +47,7 @@ Buffer::Buffer(
     VkMemoryAllocateInfo memoryAI{};
     memoryAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     memoryAI.allocationSize = memRequirements.size;
-    memoryAI.memoryTypeIndex = device.findMemoryType(memRequirements.memoryTypeBits, properties);
+    memoryAI.memoryTypeIndex = device.findMemoryType(memRequirements.memoryTypeBits, ::requiredProperties(memoryUsage));
 
     VkDeviceMemory memory{ VK_NULL_HANDLE };
     chk(vkAllocateMemory(m_device, &memoryAI, nullptr, &memory));

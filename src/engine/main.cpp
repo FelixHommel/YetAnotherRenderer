@@ -314,13 +314,9 @@ private:
     {
         std::vector<std::uint8_t> scene{ ::makeScene() };
 
-        Buffer staging{ Buffer(
-            m_device,
-            scene.size(),
-            VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-            Buffer::MemoryUsage::HostVisible
-        ) };
+        Buffer staging{
+            Buffer(m_device, scene.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Buffer::MemoryUsage::HostVisible)
+        };
 
         staging.upload(scene);
 
@@ -370,13 +366,8 @@ private:
 
         endOneTime(cmdBuffer);
 
-        m_palette = Buffer(
-            m_device,
-            ::PALETTE_BYTES,
-            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-            Buffer::MemoryUsage::HostVisible
-        );
+        m_palette
+            = Buffer(m_device, ::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Buffer::MemoryUsage::HostVisible);
 
         m_palette.upload(makePalette());
     }

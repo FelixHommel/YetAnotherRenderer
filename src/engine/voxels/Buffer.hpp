@@ -17,20 +17,15 @@ namespace yar
 class Buffer
 {
 public:
+    /// \brief Who accesses the memory of the buffer.
     enum class MemoryUsage : std::uint8_t
     {
-        DeviceLocal,
-        HostVisible
+        DeviceLocal, ///< GPU-only memory. Filled via staging buffer.
+        HostVisible  ///< CPU-Writeable memory. Coherent and persistently mapped.
     };
 
     Buffer() = default;
-    Buffer(
-        const Device& device,
-        VkDeviceSize size,
-        VkBufferUsageFlags usage,
-        VkMemoryPropertyFlags properties,
-        MemoryUsage memoryUsage
-    );
+    Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage, MemoryUsage memoryUsage);
 
     [[nodiscard]] VkBuffer handle() const noexcept { return m_buffer.get(); }
 
