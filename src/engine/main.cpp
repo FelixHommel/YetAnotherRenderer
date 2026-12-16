@@ -1,5 +1,8 @@
-#include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
+#include "graphics/ComputePipeline.hpp"
+#include "graphics/DescriptorPool.hpp"
+#include "graphics/DescriptorSetLayout.hpp"
+#include "graphics/DescriptorWriter.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
@@ -7,9 +10,7 @@
 #include "graphics/Window.hpp"
 #include "voxels/VoxelDefinitions.hpp"
 
-#include <algorithm>
 #include <array>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,10 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
-#include <iostream>
 #include <limits>
-#include <print>
 #include <vector>
 
 #define GLFW_INCLUDE_NONE
@@ -72,6 +70,40 @@ struct PushConstants
 };
 
 using ColorPalette = std::array<glm::vec4, COLORS_PER_PALETTE>;
+
+constexpr VkDeviceSize PALETTE_BYTES{ sizeof(ColorPalette) };
+
+constexpr VkPushConstantRange PUSH_CONSTANT_RANGE{
+    .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+    .offset = 0,
+    .size = sizeof(PushConstants),
+};
+
+namespace bindings
+{
+
+constexpr std::uint32_t OUTPUT{ 0 };
+constexpr std::uint32_t VOXELS{ 1 };
+constexpr std::uint32_t PALETTE{ 2 };
+
+} // namespace bindings
+
+constexpr VkDescriptorSetLayoutBinding computeBinding(std::uint32_t binding, VkDescriptorType type)
+{
+    return {
+        .binding = binding,
+        .descriptorType = type,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+        .pImmutableSamplers = nullptr,
+    };
+}
+
+constexpr std::array<VkDescriptorSetLayoutBinding, 3> DESCRIPTOR_BINDINGS{
+    computeBinding(bindings::OUTPUT, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE),
+    computeBinding(bindings::VOXELS, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE),
+    computeBinding(bindings::PALETTE, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER),
+};
 
 std::vector<std::uint8_t> makeScene()
 {
@@ -165,24 +197,6 @@ void imageBarrier(
     vkCmdPipelineBarrier(cmdBuffer, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
-std::vector<std::uint32_t> readSpirv(const std::filesystem::path& filepath)
-{
-    std::ifstream fstream{ filepath, std::ios::binary | std::ios::ate };
-
-    if(!fstream)
-    {
-        std::println(std::cerr, "Cannot open shader file: {}", filepath.string());
-        fatal("Did the shader compile?");
-    }
-
-    const std::size_t bytes{ static_cast<std::size_t>(fstream.tellg()) };
-    std::vector<std::uint32_t> code((bytes + 3) / 4); // NOLINT(readability-magic-numbers)
-    fstream.seekg(0);
-    fstream.read(reinterpret_cast<char*>(code.data()), std::streamsize(bytes));
-
-    return code;
-}
-
 } // namespace
 
 class App
@@ -193,7 +207,6 @@ public:
         createCommandObjects();
         createVoxelResources();
         createOutputImage();
-        createPipeline();
         writeDescriptors();
     }
 
@@ -208,11 +221,6 @@ public:
         }
 
         destroyImage(m_output);
-
-        vkDestroyPipeline(m_device.handle(), m_pipeline, nullptr);
-        vkDestroyPipelineLayout(m_device.handle(), m_pipelineLayout, nullptr);
-        vkDestroyDescriptorPool(m_device.handle(), m_descriptorPool, nullptr);
-        vkDestroyDescriptorSetLayout(m_device.handle(), m_setLayout, nullptr);
 
         vkUnmapMemory(m_device.handle(), m_palette.memory);
         destroyBuffer(m_palette);
@@ -264,8 +272,6 @@ public:
     }
 
 private:
-    static constexpr auto DESCRIPTOR_COUNT{ 3uz };
-
     struct Frame
     {
         VkCommandBuffer cmdBuffer{ VK_NULL_HANDLE };
@@ -288,12 +294,12 @@ private:
     Buffer m_palette;
     void* m_paletteMapped{ nullptr };
 
-    // Pipeline
-    VkDescriptorSetLayout m_setLayout{ VK_NULL_HANDLE };
-    VkPipelineLayout m_pipelineLayout{ VK_NULL_HANDLE };
-    VkPipeline m_pipeline{ VK_NULL_HANDLE };
-    VkDescriptorPool m_descriptorPool{ VK_NULL_HANDLE };
-    VkDescriptorSet m_descriptorSet{ VK_NULL_HANDLE };
+    DescriptorSetLayout m_setLayout{ m_device, ::DESCRIPTOR_BINDINGS };
+    DescriptorPool m_descriptorPool{ m_device, m_setLayout.poolSizes(1), 1 };
+    ComputePipeline m_pipeline{
+        m_device, std::filesystem::path(SHADER_DIR) / "voxel.comp.spv", m_setLayout, ::PUSH_CONSTANT_RANGE
+    };
+    VkDescriptorSet m_descriptorSet{ m_descriptorPool.allocate(m_setLayout) };
 
     void createCommandObjects()
     {
@@ -379,7 +385,7 @@ private:
         destroyBuffer(staging);
 
         m_palette = createBuffer(
-            ::COLORS_PER_PALETTE * glm::vec4::length() * sizeof(glm::vec4::value_type),
+            ::PALETTE_BYTES,
             VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
         );
@@ -413,132 +419,14 @@ private:
 
         endOneTime(cmdBuffer);
     }
-    void createPipeline()
-    {
-        constexpr std::array<VkDescriptorSetLayoutBinding, DESCRIPTOR_COUNT> descriptorSetLayoutBindings{
-            { {
-                  .binding = 0,
-                  .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-                  .descriptorCount = 1,
-                  .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-                  .pImmutableSamplers = nullptr,
-              }, {
-                  .binding = 1,
-                  .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-                  .descriptorCount = 1,
-                  .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-                  .pImmutableSamplers = nullptr,
-              }, {
-                  .binding = 2,
-                  .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                  .descriptorCount = 1,
-                  .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-                  .pImmutableSamplers = nullptr,
-              } }
-        };
 
-        VkDescriptorSetLayoutCreateInfo descriptorSetLayoutCI{};
-        descriptorSetLayoutCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        descriptorSetLayoutCI.bindingCount = static_cast<std::uint32_t>(descriptorSetLayoutBindings.size());
-        descriptorSetLayoutCI.pBindings = descriptorSetLayoutBindings.data();
-        chk(vkCreateDescriptorSetLayout(m_device.handle(), &descriptorSetLayoutCI, nullptr, &m_setLayout));
-
-        VkPushConstantRange pushConstantRange{
-            .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-            .offset = 0,
-            .size = sizeof(PushConstants),
-        };
-
-        VkPipelineLayoutCreateInfo pipelineLayoutCI{};
-        pipelineLayoutCI.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        pipelineLayoutCI.setLayoutCount = 1;
-        pipelineLayoutCI.pSetLayouts = &m_setLayout;
-        pipelineLayoutCI.pushConstantRangeCount = 1;
-        pipelineLayoutCI.pPushConstantRanges = &pushConstantRange;
-        chk(vkCreatePipelineLayout(m_device.handle(), &pipelineLayoutCI, nullptr, &m_pipelineLayout));
-
-        const auto spirv{ ::readSpirv(std::filesystem::path(SHADER_DIR) / "voxel.comp.spv") };
-        VkShaderModuleCreateInfo shaderModuleCI{};
-        shaderModuleCI.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-        shaderModuleCI.codeSize = spirv.size() * sizeof(std::uint32_t);
-        shaderModuleCI.pCode = spirv.data();
-
-        VkShaderModule shaderModule{ VK_NULL_HANDLE };
-        chk(vkCreateShaderModule(m_device.handle(), &shaderModuleCI, nullptr, &shaderModule));
-
-        VkPipelineShaderStageCreateInfo computeStageCI{};
-        computeStageCI.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        computeStageCI.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-        computeStageCI.module = shaderModule;
-        computeStageCI.pName = "main";
-
-        VkComputePipelineCreateInfo computePipelineCI{};
-        computePipelineCI.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-        computePipelineCI.stage = computeStageCI;
-        computePipelineCI.layout = m_pipelineLayout;
-        chk(vkCreateComputePipelines(m_device.handle(), VK_NULL_HANDLE, 1, &computePipelineCI, nullptr, &m_pipeline));
-        vkDestroyShaderModule(m_device.handle(), shaderModule, nullptr);
-
-        constexpr std::array<VkDescriptorPoolSize, 2> descriptorPoolSizes{
-            { { .type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 2 },
-             { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = 1 } }
-        };
-
-        VkDescriptorPoolCreateInfo descriptorPoolCI{};
-        descriptorPoolCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        descriptorPoolCI.maxSets = 1;
-        descriptorPoolCI.poolSizeCount = static_cast<std::uint32_t>(descriptorPoolSizes.size());
-        descriptorPoolCI.pPoolSizes = descriptorPoolSizes.data();
-        chk(vkCreateDescriptorPool(m_device.handle(), &descriptorPoolCI, nullptr, &m_descriptorPool));
-
-        VkDescriptorSetAllocateInfo descriptorSetAI{};
-        descriptorSetAI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        descriptorSetAI.descriptorPool = m_descriptorPool;
-        descriptorSetAI.descriptorSetCount = 1;
-        descriptorSetAI.pSetLayouts = &m_setLayout;
-        chk(vkAllocateDescriptorSets(m_device.handle(), &descriptorSetAI, &m_descriptorSet));
-    }
     void writeDescriptors()
     {
-        VkDescriptorImageInfo outputInfo{
-            .sampler = VK_NULL_HANDLE,
-            .imageView = m_output.imageView,
-            .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
-        };
-        VkDescriptorImageInfo voxelInfo{
-            .sampler = VK_NULL_HANDLE,
-            .imageView = m_voxels.imageView,
-            .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
-        };
-        VkDescriptorBufferInfo paletteInfo{
-            .buffer = m_palette.buffer,
-            .offset = 0,
-            .range = ::COLORS_PER_PALETTE * glm::vec4::length() * sizeof(glm::vec4::value_type),
-        };
-
-        std::array<VkWriteDescriptorSet, DESCRIPTOR_COUNT> writeDescriptorSets{};
-        for(std::size_t i{ 0 }; i < DESCRIPTOR_COUNT; ++i)
-        {
-            writeDescriptorSets.at(i).sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            writeDescriptorSets.at(i).dstSet = m_descriptorSet;
-            writeDescriptorSets.at(i).dstBinding = static_cast<std::uint32_t>(i);
-            writeDescriptorSets.at(i).descriptorCount = 1;
-        }
-
-        writeDescriptorSets.at(0).descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-        writeDescriptorSets.at(0).pImageInfo = &outputInfo;
-        writeDescriptorSets.at(1).descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-        writeDescriptorSets.at(1).pImageInfo = &voxelInfo;
-        writeDescriptorSets.at(2).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        writeDescriptorSets.at(2).pBufferInfo = &paletteInfo;
-
-        vkUpdateDescriptorSets(
-            m_device.handle(),
-            static_cast<std::uint32_t>(writeDescriptorSets.size()),
-            writeDescriptorSets.data(),
-            0,
-            nullptr
-        );
+        DescriptorWriter{}
+            .storageImage(bindings::OUTPUT, m_output.imageView)
+            .storageImage(bindings::VOXELS, m_voxels.imageView)
+            .uniformBuffer(bindings::PALETTE, m_palette.buffer, ::PALETTE_BYTES)
+            .update(m_device, m_descriptorSet);
     }
 
     Buffer createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties)
@@ -703,13 +591,9 @@ private:
             ),
         };
 
-        vkCmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, m_pipeline);
-        vkCmdBindDescriptorSets(
-            cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, m_pipelineLayout, 0, 1, &m_descriptorSet, 0, nullptr
-        );
-        vkCmdPushConstants(
-            cmdBuffer, m_pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(pushConstants), &pushConstants
-        );
+        m_pipeline.bind(cmdBuffer, m_descriptorSet);
+        m_pipeline.pushConstants(cmdBuffer, pushConstants);
+
         // NOLINTNEXTLINE(readability-magic-numbers)
         vkCmdDispatch(cmdBuffer, (extent.width + 7) / 8, (extent.height + 7) / 8, 1);
 
