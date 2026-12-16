@@ -114,5 +114,5 @@ private:
 
     void onResize();
     void recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage, float deltaTime);
-    void drawFrame(float deltaTime);
+    void drawFrame(float passedTime);
 };

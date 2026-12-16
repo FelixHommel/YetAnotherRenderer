@@ -445,7 +445,7 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
     );
 }
 
-void Application::drawFrame(float deltaTime)
+void Application::drawFrame(float passedTime)
 {
     auto& frame{ m_frames.at(m_frameIndex) };
     yar::chk(
@@ -467,7 +467,7 @@ void Application::drawFrame(float deltaTime)
     cmdBufferBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     yar::chk(vkBeginCommandBuffer(frame.cmdBuffer, &cmdBufferBI));
 
-    recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex), deltaTime);
+    recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex), passedTime);
 
     yar::chk(vkEndCommandBuffer(frame.cmdBuffer));
 
