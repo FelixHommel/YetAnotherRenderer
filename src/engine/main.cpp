@@ -192,10 +192,10 @@ void imageBarrier(
 
 } // namespace
 
-class App
+class Application
 {
 public:
-    App()
+    Application()
     {
         createCommandObjects();
         createVoxelResources();
@@ -203,7 +203,7 @@ public:
         writeDescriptors();
     }
 
-    ~App()
+    ~Application()
     {
         vkDeviceWaitIdle(m_device.handle());
 
@@ -214,10 +214,10 @@ public:
         }
     }
 
-    App(const App&) = delete;
-    App& operator=(const App&) = delete;
-    App(App&&) = delete;
-    App& operator=(App&&) = delete;
+    Application(const Application&) = delete;
+    Application& operator=(const Application&) = delete;
+    Application(Application&&) = delete;
+    Application& operator=(Application&&) = delete;
 
     void run()
     {
@@ -585,21 +585,21 @@ private:
     }
 };
 
-int main()
-{
-#if YAR_DEBUG
-    spdlog::set_level(spdlog::level::trace);
-#endif
-
-    try
-    {
-        App app{};
-        app.run();
-    }
-    catch(...)
-    {
-        spdlog::error("Application threw an error");
-    }
-
-    return 0;
-}
+// int main()
+// {
+// #if YAR_DEBUG
+//     spdlog::set_level(spdlog::level::trace);
+// #endif
+//
+//     try
+//     {
+//         App app{};
+//         app.run();
+//     }
+//     catch(...)
+//     {
+//         spdlog::error("Application threw an error");
+//     }
+//
+//     return 0;
+// }

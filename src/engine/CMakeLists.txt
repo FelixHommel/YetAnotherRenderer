@@ -1,9 +1,8 @@
 set(NAME "YetAnotherRendererEngine")
 include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
-add_executable(
+add_library(
     ${NAME}
-    ./main.cpp
     ./external/VmaImplementation.cpp
     ./graphics/Window.cpp
     ./graphics/Instance.cpp
@@ -57,29 +56,12 @@ target_compile_options(
 
 target_link_libraries(
     ${NAME}
-    PRIVATE
-        glfw
-        glm::glm
-        GPUOpen::VulkanMemoryAllocator
-        spdlog::spdlog
-        Vulkan::Vulkan
+    PUBLIC Vulkan::Vulkan
+    PRIVATE glfw glm::glm GPUOpen::VulkanMemoryAllocator
 )
 target_include_directories(${NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_compile_definitions(
     ${NAME}
     PUBLIC GLM_FORCE_RADIANS GLM_FORCE_DEPTH_ZERO_TO_ONE GLFW_INCLUDE_NONE
-    PRIVATE SHADER_DIR="${CMAKE_BINARY_DIR}"
 )
-
-add_custom_command(
-    OUTPUT ${CMAKE_BINARY_DIR}/voxel.comp.spv
-    COMMAND
-        Vulkan::glslc ${CMAKE_SOURCE_DIR}/shaders/voxel.comp -o
-        ${CMAKE_BINARY_DIR}/voxel.comp.spv
-    DEPENDS ${CMAKE_SOURCE_DIR}/shaders/voxel.comp
-    VERBATIM
-)
-
-add_custom_target(voxel_shaders DEPENDS ${CMAKE_BINARY_DIR}/voxel.comp.spv)
-add_dependencies(${NAME} voxel_shaders)
