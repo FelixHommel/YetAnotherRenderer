@@ -168,10 +168,11 @@ void Application::run()
         if(glfwGetKey(m_window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(m_window.handle(), GLFW_TRUE);
 
-        drawFrame(static_cast<float>(glfwGetTime()));
-
         ++frameCount;
         const double now{ glfwGetTime() };
+
+        drawFrame(static_cast<float>(now));
+
         if(now - lastTime >= 0.5)
         {
             std::array<char, 128> titleBuffer{}; // NOLINT(readability-magic-numbers)
