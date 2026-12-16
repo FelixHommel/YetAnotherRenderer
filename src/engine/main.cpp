@@ -328,7 +328,7 @@ private:
             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
         );
 
-        VkCommandBuffer cmdBuffer{ beginOneTime() };
+        VkCommandBuffer cmdBuffer{ m_device.beginOneTime() };
 
         imageBarrier(
             cmdBuffer,
@@ -364,7 +364,7 @@ private:
             VK_ACCESS_SHADER_READ_BIT
         );
 
-        endOneTime(cmdBuffer);
+        m_device.endOneTime(cmdBuffer);
 
         m_palette
             = Buffer(m_device, ::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Buffer::MemoryUsage::HostVisible);
@@ -385,7 +385,8 @@ private:
             VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT
         );
 
-        VkCommandBuffer cmdBuffer{ beginOneTime() };
+        VkCommandBuffer cmdBuffer{ m_device.beginOneTime() };
+
         imageBarrier(
             cmdBuffer,
             m_output.handle(),
@@ -397,7 +398,7 @@ private:
             VK_ACCESS_SHADER_WRITE_BIT
         );
 
-        endOneTime(cmdBuffer);
+        m_device.endOneTime(cmdBuffer);
     }
 
     void writeDescriptors()
@@ -407,39 +408,6 @@ private:
             .storageImage(bindings::VOXELS, m_voxels.view())
             .uniformBuffer(bindings::PALETTE, m_palette.handle(), ::PALETTE_BYTES)
             .update(m_device, m_descriptorSet);
-    }
-
-    VkCommandBuffer beginOneTime()
-    {
-        VkCommandBufferAllocateInfo cmdBufferAI{};
-        cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        cmdBufferAI.commandPool = m_device.commandPool();
-        cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        cmdBufferAI.commandBufferCount = 1;
-
-        VkCommandBuffer cmdBuffer{ VK_NULL_HANDLE };
-        chk(vkAllocateCommandBuffers(m_device.handle(), &cmdBufferAI, &cmdBuffer));
-
-        VkCommandBufferBeginInfo cmdBI{};
-        cmdBI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        cmdBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        chk(vkBeginCommandBuffer(cmdBuffer, &cmdBI));
-
-        return cmdBuffer;
-    }
-
-    void endOneTime(VkCommandBuffer cmdBuffer)
-    {
-        chk(vkEndCommandBuffer(cmdBuffer));
-
-        VkSubmitInfo submitInfo{};
-        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pCommandBuffers = &cmdBuffer;
-        chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, VK_NULL_HANDLE));
-        chk(vkQueueWaitIdle(m_device.queue()));
-
-        vkFreeCommandBuffers(m_device.handle(), m_device.commandPool(), 1, &cmdBuffer);
     }
 
     void onResize()

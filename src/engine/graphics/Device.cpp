@@ -130,6 +130,39 @@ std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFla
     fatal("no suitable memory type found");
 }
 
+VkCommandBuffer Device::beginOneTime()
+{
+    VkCommandBufferAllocateInfo cmdBufferAI{};
+    cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    cmdBufferAI.commandPool = m_cmdPool;
+    cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    cmdBufferAI.commandBufferCount = 1;
+
+    VkCommandBuffer cmdBuffer{ VK_NULL_HANDLE };
+    chk(vkAllocateCommandBuffers(m_device, &cmdBufferAI, &cmdBuffer));
+
+    VkCommandBufferBeginInfo cmdBI{};
+    cmdBI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    cmdBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    chk(vkBeginCommandBuffer(cmdBuffer, &cmdBI));
+
+    return cmdBuffer;
+}
+
+void Device::endOneTime(VkCommandBuffer cmdBuffer)
+{
+    chk(vkEndCommandBuffer(cmdBuffer));
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &cmdBuffer;
+    chk(vkQueueSubmit(m_queue, 1, &submitInfo, VK_NULL_HANDLE));
+    chk(vkQueueWaitIdle(m_queue));
+
+    vkFreeCommandBuffers(m_device, m_cmdPool, 1, &cmdBuffer);
+}
+
 void Device::pickPhysicalDevice(const Surface& surface)
 {
     const auto allPhysicalDevices{ getAllPhysicalDevices() };

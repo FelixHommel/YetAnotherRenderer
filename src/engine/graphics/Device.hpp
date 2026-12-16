@@ -34,6 +34,8 @@ public:
     [[nodiscard]] VkCommandPool commandPool() const noexcept { return m_cmdPool; }
 
     [[nodiscard]] std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const;
+    [[nodiscard]] VkCommandBuffer beginOneTime();
+    void endOneTime(VkCommandBuffer cmdBuffer);
 
 private:
     VkInstance m_instance{ VK_NULL_HANDLE };
