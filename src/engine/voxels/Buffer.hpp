@@ -33,9 +33,6 @@ public:
 
     [[nodiscard]] VkBuffer handle() const noexcept { return m_buffer.get(); }
 
-    void map();
-    void unmap();
-
     template<typename T>
         requires std::is_trivially_copyable_v<T> && (!std::ranges::range<T>)
     void upload(const T& data)

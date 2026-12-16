@@ -323,7 +323,6 @@ private:
         ) };
 
         staging.upload(scene);
-        staging.unmap();
 
         m_voxels = Image::create(
             m_device,

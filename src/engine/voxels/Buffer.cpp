@@ -10,24 +10,6 @@
 namespace yar
 {
 
-void Buffer::map()
-{
-    if(m_mapping.state == MappingState::Mapped)
-        return;
-
-    chk(vkMapMemory(m_device, m_memory, 0, VK_WHOLE_SIZE, 0, &m_mapping.mappedData));
-    m_mapping.state = MappingState::Mapped;
-}
-
-void Buffer::unmap()
-{
-    if(m_mapping.state == MappingState::Unmapped)
-        return;
-
-    vkUnmapMemory(m_device, m_memory);
-    m_mapping.state = MappingState::Unmapped;
-}
-
 Buffer::Buffer(
     const Device& device,
     VkDeviceSize size,
