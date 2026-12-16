@@ -1,11 +1,14 @@
 #include "Buffer.hpp"
+#include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
 #include "graphics/Device.hpp"
 #include "utility/UniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
 
+#include <cstddef>
 #include <cstring> // For std::memcpy
+#include <iterator>
 
 namespace yar
 {
@@ -47,9 +50,18 @@ Buffer::Buffer(
         chk(vkMapMemory(m_device, m_memory.get(), 0, VK_WHOLE_SIZE, 0, &m_mapped));
 }
 
-void Buffer::uploadImpl(const void* data, std::size_t size)
+void Buffer::uploadImpl(const void* data, std::size_t bytes, std::size_t offset)
 {
-    std::memcpy(m_mapped, data, size);
+    if(bytes + offset > m_size)
+        fatal("Buffer is not big enough to store this amount of data");
+
+    if(offset != 0)
+    {
+        auto* memOffset{ std::next(static_cast<std::byte*>(m_mapped), static_cast<std::ptrdiff_t>(offset)) };
+        std::memcpy(memOffset, data, bytes);
+    }
+    else [[likely]]
+        std::memcpy(m_mapped, data, bytes);
 }
 
 } // namespace yar

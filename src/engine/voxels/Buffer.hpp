@@ -5,6 +5,7 @@
 
 #include <vulkan/vulkan_core.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <ranges>
 #include <type_traits>
@@ -35,16 +36,16 @@ public:
 
     template<typename T>
         requires std::is_trivially_copyable_v<T> && (!std::ranges::range<T>)
-    void upload(const T& data)
+    void upload(const T& data, std::size_t offset = 0)
     {
-        uploadImpl(&data, sizeof(T));
+        uploadImpl(&data, sizeof(T), offset);
     }
 
     template<std::ranges::contiguous_range R>
         requires std::ranges::sized_range<R> && std::is_trivially_copyable_v<std::ranges::range_value_t<R>>
-    void upload(const R& range)
+    void upload(const R& range, std::size_t offset = 0)
     {
-        uploadImpl(std::ranges::data(range), std::ranges::size(range) * sizeof(std::ranges::range_value_t<R>));
+        uploadImpl(std::ranges::data(range), std::ranges::size(range) * sizeof(std::ranges::range_value_t<R>), offset);
     }
 
 private:
@@ -55,7 +56,7 @@ private:
     UniqueDeviceMemory m_memory;
     UniqueBuffer m_buffer;
 
-    void uploadImpl(const void* data, std::size_t size);
+    void uploadImpl(const void* data, std::size_t bytes, std::size_t offset);
 };
 
 } // namespace yar
