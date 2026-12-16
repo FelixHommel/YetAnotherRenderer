@@ -1,15 +1,15 @@
 #include "VulkanCheck.hpp"
+#include "graphics/Buffer.hpp"
 #include "graphics/ComputePipeline.hpp"
 #include "graphics/DescriptorPool.hpp"
 #include "graphics/DescriptorSetLayout.hpp"
 #include "graphics/DescriptorWriter.hpp"
 #include "graphics/Device.hpp"
+#include "graphics/Image.hpp"
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
 #include "graphics/Swapchain.hpp"
 #include "graphics/Window.hpp"
-#include "voxels/Buffer.hpp"
-#include "voxels/Image.hpp"
 #include "voxels/VoxelDefinitions.hpp"
 
 #include <array>

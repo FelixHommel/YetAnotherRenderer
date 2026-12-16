@@ -13,8 +13,8 @@ add_executable(
     ./graphics/DescriptorPool.cpp
     ./graphics/DescriptorWriter.cpp
     ./graphics/ComputePipeline.cpp
-    ./voxels/Image.cpp
-    ./voxels/Buffer.cpp
+    ./graphics/Image.cpp
+    ./graphics/Buffer.cpp
 )
 
 target_sources(
@@ -33,10 +33,10 @@ target_sources(
                 ./graphics/DescriptorPool.hpp
                 ./graphics/DescriptorWriter.hpp
                 ./graphics/ComputePipeline.hpp
+                ./graphics/Image.hpp
+                ./graphics/Buffer.hpp
                 ./utility/UniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
-                ./voxels/Image.hpp
-                ./voxels/Buffer.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
