@@ -180,35 +180,16 @@ void Device::createDevice()
     deviceQueueCI.queueCount = 1;
     deviceQueueCI.pQueuePriorities = &priority;
 
-    VkPhysicalDeviceVulkan14Features physicalDeviceFeatures14{};
-    physicalDeviceFeatures14.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES;
-    physicalDeviceFeatures14.maintenance5 = VK_TRUE;
-    physicalDeviceFeatures14.maintenance6 = VK_TRUE;
-
-    VkPhysicalDeviceVulkan13Features physicalDeviceFeatures13{};
-    physicalDeviceFeatures13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
-    physicalDeviceFeatures13.pNext = &physicalDeviceFeatures14;
-    physicalDeviceFeatures13.dynamicRendering = VK_TRUE;
-    physicalDeviceFeatures13.synchronization2 = VK_TRUE;
-    physicalDeviceFeatures13.maintenance4 = VK_TRUE;
-
-    VkPhysicalDeviceVulkan12Features physicalDeviceFeatures12{};
-    physicalDeviceFeatures12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-    physicalDeviceFeatures12.pNext = &physicalDeviceFeatures13;
-    physicalDeviceFeatures12.timelineSemaphore = VK_TRUE;
-
-    VkPhysicalDeviceFeatures2 physicalDeviceFeatures{};
-    physicalDeviceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-    physicalDeviceFeatures.pNext = &physicalDeviceFeatures12;
-    physicalDeviceFeatures.features.shaderStorageImageExtendedFormats = VK_TRUE;
+    VkPhysicalDeviceFeatures physicalDeviceFeatures{};
+    physicalDeviceFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
 
     constexpr std::array<const char*, 1> extensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
     VkDeviceCreateInfo deviceCI{};
     deviceCI.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    deviceCI.pNext = &physicalDeviceFeatures;
     deviceCI.queueCreateInfoCount = 1;
     deviceCI.pQueueCreateInfos = &deviceQueueCI;
     deviceCI.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+    deviceCI.pEnabledFeatures = &physicalDeviceFeatures;
     deviceCI.ppEnabledExtensionNames = extensions.data();
     chk(vkCreateDevice(m_physicalDevice, &deviceCI, nullptr, &m_device));
 
