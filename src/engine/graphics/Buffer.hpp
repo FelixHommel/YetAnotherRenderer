@@ -48,8 +48,8 @@ private:
 
     VkDeviceSize m_size{ 0 };
     void* m_mapped{ nullptr };
-    UniqueDeviceMemory m_memory;
-    UniqueBuffer m_buffer;
+    VmaAllocation m_allocation{ VK_NULL_HANDLE };
+    UniqueVmaBuffer m_buffer;
 
     void uploadImpl(const void* data, std::size_t bytes, std::size_t offset);
 };

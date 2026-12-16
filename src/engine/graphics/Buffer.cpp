@@ -4,6 +4,7 @@
 #include "graphics/Device.hpp"
 #include "utility/UniqueHandle.hpp"
 
+#include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
 
 #include <cstddef>
@@ -13,14 +14,32 @@
 namespace
 {
 
-constexpr VkMemoryPropertyFlags requiredProperties(yar::Buffer::MemoryUsage usage)
+constexpr VmaMemoryUsage toVmaUsage(yar::Buffer::MemoryUsage usage)
 {
-    using enum yar::Buffer::MemoryUsage;
+    switch(usage)
+    {
+        using enum yar::Buffer::MemoryUsage;
 
-    if(usage == HostVisible)
-        return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    case HostVisible:
+        return VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
+    case DeviceLocal:
+        return VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    default:
+        return VMA_MEMORY_USAGE_AUTO;
+    }
+}
 
-    return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+constexpr VmaAllocationCreateFlags toVmaFlags(yar::Buffer::MemoryUsage usage)
+{
+    switch(usage)
+    {
+        using enum yar::Buffer::MemoryUsage;
+
+    case HostVisible:
+        return VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+    default:
+        return 0;
+    }
 }
 
 } // namespace
@@ -37,26 +56,18 @@ Buffer::Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage
     bufferCI.usage = usage;
     bufferCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
+    VmaAllocationCreateInfo allocCI{};
+    allocCI.usage = toVmaUsage(memoryUsage);
+    allocCI.flags = toVmaFlags(memoryUsage);
+
+    VmaAllocationInfo allocInfo{};
+
     VkBuffer buffer{ VK_NULL_HANDLE };
-    chk(vkCreateBuffer(m_device, &bufferCI, nullptr, &buffer));
-    m_buffer = UniqueBuffer{ buffer, m_device };
+    chk(vmaCreateBuffer(device.allocator(), &bufferCI, &allocCI, &buffer, &m_allocation, &allocInfo));
+    m_buffer = UniqueVmaBuffer{ buffer, device.allocator(), m_allocation };
 
-    VkMemoryRequirements memRequirements;
-    vkGetBufferMemoryRequirements(m_device, m_buffer.get(), &memRequirements);
-
-    VkMemoryAllocateInfo memoryAI{};
-    memoryAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    memoryAI.allocationSize = memRequirements.size;
-    memoryAI.memoryTypeIndex = device.findMemoryType(memRequirements.memoryTypeBits, ::requiredProperties(memoryUsage));
-
-    VkDeviceMemory memory{ VK_NULL_HANDLE };
-    chk(vkAllocateMemory(m_device, &memoryAI, nullptr, &memory));
-    m_memory = UniqueDeviceMemory{ memory, m_device };
-
-    chk(vkBindBufferMemory(m_device, m_buffer.get(), m_memory.get(), 0));
-
-    if(memoryUsage == MemoryUsage::HostVisible)
-        chk(vkMapMemory(m_device, m_memory.get(), 0, VK_WHOLE_SIZE, 0, &m_mapped));
+    if(allocInfo.pMappedData != nullptr)
+        m_mapped = allocInfo.pMappedData;
 }
 
 void Buffer::uploadImpl(const void* data, std::size_t bytes, std::size_t offset)

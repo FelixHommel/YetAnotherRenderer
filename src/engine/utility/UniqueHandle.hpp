@@ -1,5 +1,6 @@
 #pragma once
 
+#include "utility/VmaDeleter.hpp"
 #include "utility/VulkanDeleter.hpp"
 
 #include <vulkan/vulkan_core.h>
@@ -69,6 +70,7 @@ using UniqueImage = UniqueHandle<VkImage>;
 using UniqueImageView = UniqueHandle<VkImageView>;
 using UniqueBuffer = UniqueHandle<VkBuffer>;
 using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory>;
+using UniqueVmaBuffer = UniqueHandle<VkBuffer, VmaDeleter<vmaDestroyBuffer>>;
 
 } // namespace yar
 
