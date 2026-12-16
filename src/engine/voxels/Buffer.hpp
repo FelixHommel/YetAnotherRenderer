@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graphics/Device.hpp"
+#include "utility/UniqueHandle.hpp"
 
 #include <vulkan/vulkan_core.h>
 
@@ -30,16 +31,7 @@ public:
         MappingState mappingState = MappingState::Mapped
     );
 
-    Buffer() = default;
-    ~Buffer();
-
-    Buffer(const Buffer&) = delete;
-    Buffer& operator=(const Buffer&) = delete;
-
-    Buffer(Buffer&& other) noexcept;
-    Buffer& operator=(Buffer&& other) noexcept;
-
-    [[nodiscard]] VkBuffer handle() const noexcept { return m_buffer; }
+    [[nodiscard]] VkBuffer handle() const noexcept { return m_buffer.get(); }
 
     void map();
     void unmap();
@@ -59,12 +51,6 @@ public:
     }
 
 private:
-    struct Mapping
-    {
-        MappingState state{ MappingState::Unmapped };
-        void* mappedData{ nullptr };
-    };
-
     Buffer(
         const Device& device,
         VkDeviceSize size,
@@ -75,11 +61,9 @@ private:
 
     VkDevice m_device{ VK_NULL_HANDLE };
 
-    VkBuffer m_buffer{ VK_NULL_HANDLE };
-    VkDeviceMemory m_memory{ VK_NULL_HANDLE };
-    Mapping m_mapping;
-
-    void destroy();
+    void* m_mapped{ nullptr };
+    UniqueDeviceMemory m_memory;
+    UniqueBuffer m_buffer;
 
     void uploadImpl(const void* data, std::size_t size);
 };
