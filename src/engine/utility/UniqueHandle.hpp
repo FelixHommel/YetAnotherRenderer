@@ -71,6 +71,7 @@ using UniqueImageView = UniqueHandle<VkImageView>;
 using UniqueBuffer = UniqueHandle<VkBuffer>;
 using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory>;
 using UniqueVmaBuffer = UniqueHandle<VkBuffer, VmaDeleter<vmaDestroyBuffer>>;
+using UniqueVmaImage = UniqueHandle<VkImage, VmaDeleter<vmaDestroyImage>>;
 
 } // namespace yar
 

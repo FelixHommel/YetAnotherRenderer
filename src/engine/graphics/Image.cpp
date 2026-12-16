@@ -24,23 +24,12 @@ Image::Image(const Device& device, VkImageType type, VkFormat format, VkExtent3D
     imageCI.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     imageCI.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
+    VmaAllocationCreateInfo allocCI{};
+    allocCI.usage = VMA_MEMORY_USAGE_AUTO;
+
     VkImage image{ VK_NULL_HANDLE };
-    chk(vkCreateImage(m_device, &imageCI, nullptr, &image));
-    m_image = UniqueImage{ image, m_device };
-
-    VkMemoryRequirements memRequirements;
-    vkGetImageMemoryRequirements(m_device, m_image.get(), &memRequirements);
-
-    VkMemoryAllocateInfo memAI{};
-    memAI.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    memAI.allocationSize = memRequirements.size;
-    memAI.memoryTypeIndex = device.findMemoryType(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-
-    VkDeviceMemory memory{ VK_NULL_HANDLE };
-    chk(vkAllocateMemory(m_device, &memAI, nullptr, &memory));
-    m_memory = UniqueDeviceMemory{ memory, m_device };
-
-    chk(vkBindImageMemory(m_device, m_image.get(), m_memory.get(), 0));
+    chk(vmaCreateImage(device.allocator(), &imageCI, &allocCI, &image, &m_allocation, nullptr));
+    m_image = UniqueVmaImage{ image, device.allocator(), m_allocation };
 
     VkImageViewCreateInfo imageViewCI{};
     imageViewCI.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;

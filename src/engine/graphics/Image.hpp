@@ -22,7 +22,8 @@ private:
     VkDevice m_device{ VK_NULL_HANDLE };
 
     UniqueDeviceMemory m_memory;
-    UniqueImage m_image;
+    VmaAllocation m_allocation{ VK_NULL_HANDLE };
+    UniqueVmaImage m_image;
     UniqueImageView m_imageView;
 };
 
