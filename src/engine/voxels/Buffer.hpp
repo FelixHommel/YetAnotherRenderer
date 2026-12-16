@@ -16,19 +16,19 @@ namespace yar
 class Buffer
 {
 public:
-    /// \brief Describe the current state of the memory mapping between CPU and GPU.
-    enum class MappingState : std::uint8_t
+    enum class MemoryUsage : std::uint8_t
     {
-        Mapped,
-        Unmapped
+        DeviceLocal,
+        HostVisible
     };
 
-    [[nodiscard]] static Buffer create(
+    Buffer() = default;
+    Buffer(
         const Device& device,
         VkDeviceSize size,
         VkBufferUsageFlags usage,
         VkMemoryPropertyFlags properties,
-        MappingState mappingState = MappingState::Mapped
+        MemoryUsage memoryUsage
     );
 
     [[nodiscard]] VkBuffer handle() const noexcept { return m_buffer.get(); }
@@ -51,16 +51,9 @@ public:
     }
 
 private:
-    Buffer(
-        const Device& device,
-        VkDeviceSize size,
-        VkBufferUsageFlags usage,
-        VkMemoryPropertyFlags properties,
-        MappingState mappingState
-    );
-
     VkDevice m_device{ VK_NULL_HANDLE };
 
+    VkDeviceSize m_size{ 0 };
     void* m_mapped{ nullptr };
     UniqueDeviceMemory m_memory;
     UniqueBuffer m_buffer;

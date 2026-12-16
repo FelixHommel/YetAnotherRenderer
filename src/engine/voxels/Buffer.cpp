@@ -10,17 +10,6 @@
 namespace yar
 {
 
-Buffer Buffer::create(
-    const Device& device,
-    VkDeviceSize size,
-    VkBufferUsageFlags usage,
-    VkMemoryPropertyFlags properties,
-    MappingState mappingState
-)
-{
-    return { device, size, usage, properties, mappingState };
-}
-
 void Buffer::map()
 {
     if(m_mapping.state == MappingState::Mapped)
@@ -44,9 +33,9 @@ Buffer::Buffer(
     VkDeviceSize size,
     VkBufferUsageFlags usage,
     VkMemoryPropertyFlags properties,
-    MappingState mappingState
+    MemoryUsage memoryUsage
 )
-    : m_device{ device.handle() }
+    : m_device{ device.handle() }, m_size{ size }
 {
     VkBufferCreateInfo bufferCI{};
     bufferCI.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -66,30 +55,19 @@ Buffer::Buffer(
     memoryAI.allocationSize = memRequirements.size;
     memoryAI.memoryTypeIndex = device.findMemoryType(memRequirements.memoryTypeBits, properties);
 
-    if(mappingState == MappingState::Mapped)
-        map();
-
     VkDeviceMemory memory{ VK_NULL_HANDLE };
     chk(vkAllocateMemory(m_device, &memoryAI, nullptr, &memory));
     m_memory = UniqueDeviceMemory{ m_device, memory };
 
     chk(vkBindBufferMemory(m_device, m_buffer.get(), m_memory.get(), 0));
 
+    if(memoryUsage == MemoryUsage::HostVisible)
+        chk(vkMapMemory(m_device, m_memory.get(), 0, VK_WHOLE_SIZE, 0, &m_mapped));
 }
 
 void Buffer::uploadImpl(const void* data, std::size_t size)
 {
-    bool wasMapped{ false };
-    if(m_mapping.state == MappingState::Unmapped)
-    {
-        map();
-        wasMapped = true;
-    };
-
-    std::memcpy(m_mapping.mappedData, data, size);
-
-    if(wasMapped)
-        unmap();
+    std::memcpy(m_mapped, data, size);
 }
 
 } // namespace yar
