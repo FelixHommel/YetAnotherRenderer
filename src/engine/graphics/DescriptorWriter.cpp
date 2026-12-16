@@ -1,23 +1,25 @@
 #include "DescriptorWriter.hpp"
 #include "graphics/Device.hpp"
 
-#include <utility>
-#include <variant>
-#include <vector>
 #include <vulkan/vulkan_core.h>
 
 #include <cstdint>
+#include <utility>
+#include <variant>
+#include <vector>
 
 namespace yar
 {
 
 DescriptorWriter& DescriptorWriter::storageImage(std::uint32_t binding, VkImageView view, VkImageLayout layout)
 {
-    m_entries.emplace_back(
-        binding,
-        VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-        VkDescriptorImageInfo{ .sampler = VK_NULL_HANDLE, .imageView = view, .imageLayout = layout }
-    );
+    Entry entry{
+        .binding = binding,
+        .type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+        .info = VkDescriptorImageInfo{ .sampler = VK_NULL_HANDLE, .imageView = view, .imageLayout = layout },
+    };
+
+    m_entries.push_back(std::move(entry));
 
     return *this;
 }
@@ -26,11 +28,13 @@ DescriptorWriter& DescriptorWriter::uniformBuffer(
     std::uint32_t binding, VkBuffer buffer, VkDeviceSize range, VkDeviceSize offset
 )
 {
-    m_entries.emplace_back(
-        binding,
-        VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-        VkDescriptorBufferInfo{ .buffer = buffer, .offset = offset, .range = range }
-    );
+    Entry entry{
+        .binding = binding,
+        .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .info = VkDescriptorBufferInfo{ .buffer = buffer, .offset = offset, .range = range },
+    };
+
+    m_entries.push_back(std::move(entry));
 
     return *this;
 }

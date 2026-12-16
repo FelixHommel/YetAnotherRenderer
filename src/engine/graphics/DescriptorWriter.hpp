@@ -11,6 +11,13 @@
 namespace yar
 {
 
+/// \brief Collects descriptor writes and applies them to a descriptor set in one \ref vkUpdateDescriptorSets call.
+///
+/// \note Intended to be used as a temporary object.
+///
+/// \code
+/// DescriptorWriter{}.storageImage(...).uniformBuffer(...).update(...);
+/// \endcode
 class DescriptorWriter
 {
 public:
