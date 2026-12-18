@@ -3,8 +3,8 @@
 #include "VulkanCheck.hpp"
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
-#include "voxels/VoxelDefinitions.hpp"
 
+#include <algorithm>
 #include <spdlog/spdlog.h>
 #include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
@@ -70,9 +70,10 @@ int scorePhysicalDevice(const VkPhysicalDevice& physicalDevice)
 namespace yar
 {
 
-Device::Device(const Instance& instance, const Surface& surface) : m_instance{ instance.handle() }
+Device::Device(const Instance& instance, const Surface& surface, const Requirements& requirements)
+    : m_instance{ instance.handle() }
 {
-    pickPhysicalDevice(surface);
+    pickPhysicalDevice(surface, requirements);
     createDevice();
     createAllocator();
     createCommandPool();
@@ -163,7 +164,7 @@ void Device::endOneTime(VkCommandBuffer cmdBuffer)
     vkFreeCommandBuffers(m_device, m_cmdPool, 1, &cmdBuffer);
 }
 
-void Device::pickPhysicalDevice(const Surface& surface)
+void Device::pickPhysicalDevice(const Surface& surface, const Requirements& requirements)
 {
     const auto allPhysicalDevices{ getAllPhysicalDevices() };
 
@@ -182,9 +183,15 @@ void Device::pickPhysicalDevice(const Surface& surface)
         if(features.shaderStorageImageExtendedFormats == VK_FALSE)
             continue;
 
-        VkFormatProperties formatProperties;
-        vkGetPhysicalDeviceFormatProperties(physicalDevice, voxels::VOXEL_FORMAT, &formatProperties);
-        if((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) == VK_FALSE)
+        const bool hasFormatRequirements{ std::ranges::all_of(
+            requirements.formats, [&physicalDevice](const VkFormat& format) {
+                VkFormatProperties formatProperties{};
+                vkGetPhysicalDeviceFormatProperties(physicalDevice, format, &formatProperties);
+
+                return (formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
+            }
+        ) };
+        if(!hasFormatRequirements)
             continue;
 
         const auto queueFamily{ findQueueFamily(physicalDevice, surface) };

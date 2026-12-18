@@ -18,7 +18,12 @@ namespace yar
 class Device
 {
 public:
-    Device(const Instance& instance, const Surface& surface);
+    struct Requirements
+    {
+        std::vector<VkFormat> formats;
+    };
+
+    Device(const Instance& instance, const Surface& surface, const Requirements& requirements = {});
     ~Device();
 
     Device(const Device&) = delete;
@@ -52,7 +57,7 @@ private:
 
     VkCommandPool m_cmdPool{ VK_NULL_HANDLE };
 
-    void pickPhysicalDevice(const Surface& surface);
+    void pickPhysicalDevice(const Surface& surface, const Requirements& requirements);
     void createDevice();
     void createAllocator();
     void createCommandPool();

@@ -10,6 +10,7 @@
 #include "graphics/Surface.hpp"
 #include "graphics/Swapchain.hpp"
 #include "graphics/Window.hpp"
+#include "voxels/VoxelDefinitions.hpp"
 
 #include <array>
 #include <cstdint>
@@ -74,6 +75,7 @@ private:
 
     static constexpr auto WINDOW_WIDTH{ 1280 };
     static constexpr auto WINDOW_HEIGHT{ 720 };
+    static inline const yar::Device::Requirements DEVICE_REQUIREMENTS{ .formats = { yar::voxels::VOXEL_FORMAT } };
     static constexpr std::uint32_t FRAMES_IN_FLIGHT{ 2 };
     static constexpr std::array<VkDescriptorSetLayoutBinding, 3> DESCRIPTOR_BINDINGS{
         bindings::computeBinding(bindings::OUTPUT, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE),
@@ -89,7 +91,7 @@ private:
     yar::Window m_window{ WINDOW_WIDTH, WINDOW_HEIGHT, "voxel compute" };
     yar::Instance m_instance;
     yar::Surface m_surface{ m_instance, m_window };
-    yar::Device m_device{ m_instance, m_surface };
+    yar::Device m_device{ m_instance, m_surface, DEVICE_REQUIREMENTS };
     yar::Swapchain m_swapchain{ m_device, m_surface, m_window.framebufferExtent() };
 
     // App
