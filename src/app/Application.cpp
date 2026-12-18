@@ -1,5 +1,6 @@
 #include "Application.hpp"
 #include "VulkanCheck.hpp"
+#include "graphics/Barrier.hpp"
 #include "graphics/Buffer.hpp"
 #include "graphics/ComputePipeline.hpp"
 #include "graphics/DescriptorWriter.hpp"
@@ -99,38 +100,6 @@ ColorPalette makePalette()
     // NOLINTEND(readability-magic-numbers)
 
     return result;
-}
-
-void imageBarrier(
-    VkCommandBuffer cmdBuffer,
-    VkImage img,
-    VkImageLayout oldLayout,
-    VkImageLayout newLayout,
-    VkPipelineStageFlags srcStage,
-    VkAccessFlags srcAccess,
-    VkPipelineStageFlags dstStage,
-    VkAccessFlags dstAccess
-)
-{
-    VkImageMemoryBarrier barrier;
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.pNext = nullptr;
-    barrier.oldLayout = oldLayout;
-    barrier.newLayout = newLayout;
-    barrier.srcAccessMask = srcAccess;
-    barrier.dstAccessMask = dstAccess;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = img;
-    barrier.subresourceRange = {
-        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-        .baseMipLevel = 0,
-        .levelCount = 1,
-        .baseArrayLayer = 0,
-        .layerCount = 1,
-    };
-
-    vkCmdPipelineBarrier(cmdBuffer, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
 } // namespace
@@ -238,7 +207,7 @@ void Application::createVoxelResources()
 
     VkCommandBuffer cmdBuffer{ m_device.beginOneTime() };
 
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         m_voxels.handle(),
         VK_IMAGE_LAYOUT_UNDEFINED,
@@ -261,7 +230,7 @@ void Application::createVoxelResources()
         cmdBuffer, staging.handle(), m_voxels.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
     );
 
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         m_voxels.handle(),
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -296,7 +265,7 @@ void Application::createOutputImage()
 
     VkCommandBuffer cmdBuffer{ m_device.beginOneTime() };
 
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         m_output.handle(),
         VK_IMAGE_LAYOUT_UNDEFINED,
@@ -366,7 +335,7 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
     // NOLINTNEXTLINE(readability-magic-numbers)
     vkCmdDispatch(cmdBuffer, (extent.width + 7) / 8, (extent.height + 7) / 8, 1);
 
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         m_output.handle(),
         VK_IMAGE_LAYOUT_GENERAL,
@@ -377,7 +346,7 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
         VK_ACCESS_TRANSFER_READ_BIT
     );
 
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         swapchainImage,
         VK_IMAGE_LAYOUT_UNDEFINED,
@@ -423,7 +392,7 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
         VK_FILTER_NEAREST
     );
 
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         swapchainImage,
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -433,7 +402,7 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
         VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
         0
     );
-    ::imageBarrier(
+    yar::imageBarrier(
         cmdBuffer,
         m_output.handle(),
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
