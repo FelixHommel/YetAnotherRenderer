@@ -50,6 +50,7 @@ private:
 
     VkPhysicalDeviceMemoryProperties m_memoryProperties{};
 
+    // NOTE: Extract Queue to separate class once more than one queue are needed
     std::uint32_t m_queueFamily{ 0 };
     VkQueue m_queue{ VK_NULL_HANDLE };
 
