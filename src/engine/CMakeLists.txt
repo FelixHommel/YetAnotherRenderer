@@ -17,6 +17,7 @@ add_library(
     ./graphics/Buffer.cpp
     ./graphics/Barrier.cpp
     ./input/Input.cpp
+    ./scene/Camera.cpp
 )
 
 target_sources(
@@ -41,6 +42,7 @@ target_sources(
                 ./input/Input.hpp
                 ./utility/UniqueHandle.hpp
                 ./utility/VmaUniqueHandle.hpp
+                ./scene/Camera.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
 
@@ -60,7 +62,7 @@ target_compile_options(
 
 target_link_libraries(
     ${NAME}
-    PUBLIC Vulkan::Vulkan glfw GPUOpen::VulkanMemoryAllocator
+    PUBLIC Vulkan::Vulkan glfw glm::glm GPUOpen::VulkanMemoryAllocator
     PRIVATE spdlog::spdlog
 )
 target_include_directories(${NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
