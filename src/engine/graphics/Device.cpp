@@ -131,7 +131,7 @@ std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFla
     fatal("no suitable memory type found");
 }
 
-VkCommandBuffer Device::beginOneTime()
+VkCommandBuffer Device::beginOneTime() const
 {
     VkCommandBufferAllocateInfo cmdBufferAI{};
     cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -150,7 +150,7 @@ VkCommandBuffer Device::beginOneTime()
     return cmdBuffer;
 }
 
-void Device::endOneTime(VkCommandBuffer cmdBuffer)
+void Device::endOneTime(VkCommandBuffer cmdBuffer) const
 {
     chk(vkEndCommandBuffer(cmdBuffer));
 
