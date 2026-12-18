@@ -16,6 +16,7 @@ add_library(
     ./graphics/Image.cpp
     ./graphics/Buffer.cpp
     ./graphics/Barrier.cpp
+    ./input/Input.cpp
 )
 
 target_sources(
@@ -37,6 +38,7 @@ target_sources(
                 ./graphics/Image.hpp
                 ./graphics/Buffer.hpp
                 ./graphics/Barrier.hpp
+                ./input/Input.hpp
                 ./utility/UniqueHandle.hpp
                 ./utility/VmaUniqueHandle.hpp
                 ./voxels/VoxelDefinitions.hpp
