@@ -18,6 +18,7 @@ add_library(
     ./graphics/Barrier.cpp
     ./input/Input.cpp
     ./scene/Camera.cpp
+    ./scene/FlyCameraController.cpp
 )
 
 target_sources(
@@ -43,6 +44,7 @@ target_sources(
                 ./utility/UniqueHandle.hpp
                 ./utility/VmaUniqueHandle.hpp
                 ./scene/Camera.hpp
+                ./scene/FlyCameraController.hpp
                 ./voxels/VoxelDefinitions.hpp
 )
 
