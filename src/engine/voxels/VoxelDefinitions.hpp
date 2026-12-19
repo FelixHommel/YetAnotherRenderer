@@ -15,7 +15,6 @@ constexpr VkFormat VOXEL_FORMAT{ VK_FORMAT_R8_UINT };
 
 constexpr auto COLORS_PER_PALETTE{ 256uz };
 using ColorPalette = std::array<glm::vec4, COLORS_PER_PALETTE>;
-constexpr auto PALETTE_BYTES{ static_cast<VkDeviceSize>(sizeof(ColorPalette)) };
 
 struct VoxelGrid
 {
