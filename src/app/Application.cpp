@@ -30,13 +30,8 @@
 namespace
 {
 
-constexpr auto COLORS_PER_PALETTE{ 256uz };
 constexpr std::uint32_t GRID_DIM{ 128 }; ///< The voxel grid has a dimension of GRID_DIM^3
 constexpr VkFormat OUTPUT_FORMAT{ VK_FORMAT_R8G8B8A8_UNORM };
-
-using ColorPalette = std::array<glm::vec4, COLORS_PER_PALETTE>;
-
-constexpr VkDeviceSize PALETTE_BYTES{ sizeof(ColorPalette) };
 
 std::vector<std::uint8_t> makeScene()
 {
@@ -76,12 +71,12 @@ std::vector<std::uint8_t> makeScene()
     return voxels;
 }
 
-ColorPalette makePalette()
+yar::voxels::ColorPalette makePalette()
 {
-    ColorPalette result;
+    yar::voxels::ColorPalette result;
 
     // NOLINTBEGIN(readability-magic-numbers): For the purpose of generating a color palette magic numbers are fine.
-    for(std::size_t i{ 0 }; i < COLORS_PER_PALETTE; ++i)
+    for(std::size_t i{ 0 }; i < yar::voxels::COLORS_PER_PALETTE; ++i)
     {
         result.at(i)[0] = result.at(i)[1] = result.at(i)[2] = 0.5f;
         result.at(i)[3] = 1.f;
@@ -244,7 +239,7 @@ void Application::createVoxelResources()
     m_device.endOneTime(cmdBuffer);
 
     m_palette = yar::Buffer(
-        m_device, ::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, yar::Buffer::MemoryUsage::HostVisible
+        m_device, yar::voxels::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, yar::Buffer::MemoryUsage::HostVisible
     );
 
     m_palette.upload(makePalette());
