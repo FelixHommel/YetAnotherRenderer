@@ -1,110 +1,50 @@
 #include "Application.hpp"
+#include "TestScene.hpp"
 #include "VulkanCheck.hpp"
 #include "graphics/Barrier.hpp"
-#include "graphics/Buffer.hpp"
-#include "graphics/ComputePipeline.hpp"
-#include "graphics/DescriptorWriter.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/Image.hpp"
 #include "graphics/Swapchain.hpp"
 #include "graphics/Window.hpp"
-#include "voxels/VoxelDefinitions.hpp"
-
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <limits>
-#include <vector>
 
 #include <GLFW/glfw3.h>
-#include <glm/geometric.hpp>
 #include <glm/glm.hpp>
-#include <glm/trigonometric.hpp>
 #include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <limits>
+
+#if !defined(SHADER_DIR)
+#    define SHADER_DIR "."
+#endif
 
 namespace
 {
 
-constexpr std::uint32_t GRID_DIM{ 128 }; ///< The voxel grid has a dimension of GRID_DIM^3
-constexpr VkFormat OUTPUT_FORMAT{ VK_FORMAT_R8G8B8A8_UNORM };
-
-std::vector<std::uint8_t> makeScene()
-{
-    std::vector<std::uint8_t> voxels(static_cast<std::size_t>(GRID_DIM * GRID_DIM * GRID_DIM), 0);
-
-    const auto at{ [&voxels](std::size_t x, std::size_t y, std::size_t z) -> std::uint8_t& {
-        return voxels.at(x + (static_cast<std::size_t>(GRID_DIM) * (y + (static_cast<std::size_t>(GRID_DIM) * z))));
-    } };
-
-    // NOLINTBEGIN(readability-magic-numbers): For the purpose of generating a color palette magic numbers are fine.
-    for(std::size_t z{ 0 }; z < GRID_DIM; ++z)
-    {
-        for(std::size_t y{ 0 }; y < GRID_DIM; ++y)
-        {
-            for(std::size_t x{ 0 }; x < GRID_DIM; ++x)
-            {
-                // Make a checkered ground
-                if(y < 8)
-                    at(x, y, z) = ((((x / 8) + (z / 8)) & 1) != 0u) ? 1 : 2;
-
-                const float dx{ static_cast<float>(x) - 64.f };
-                const float dy{ static_cast<float>(y) - 64.f };
-                const float dz{ static_cast<float>(z) - 64.f };
-
-                // Make a sphere
-                if((dx * dx) + (dy * dy) + (dz * dz) < (24.f * 24.f))
-                    at(x, y, z) = 3;
-
-                // Make a pillar
-                if(x > 100 && x < 110 && z > 20 && z < 30 && y < 50)
-                    at(x, y, z) = 4;
-            }
-        }
-    }
-    // NOLINTEND(readability-magic-numbers)
-
-    return voxels;
-}
-
-yar::voxels::ColorPalette makePalette()
-{
-    yar::voxels::ColorPalette result;
-
-    // NOLINTBEGIN(readability-magic-numbers): For the purpose of generating a color palette magic numbers are fine.
-    for(std::size_t i{ 0 }; i < yar::voxels::COLORS_PER_PALETTE; ++i)
-    {
-        result.at(i)[0] = result.at(i)[1] = result.at(i)[2] = 0.5f;
-        result.at(i)[3] = 1.f;
-    }
-
-    const auto set{ [&result](std::size_t i, float r, float g, float b) {
-        result.at(i)[0] = r;
-        result.at(i)[1] = g;
-        result.at(i)[2] = b;
-    } };
-
-    set(1, 0.3f, 0.3f, 0.32f);
-    set(2, 0.45f, 0.45f, 0.48f);
-    set(3, 0.85f, 0.2f, 0.15f);
-    set(4, 0.9f, 0.75f, 0.2f);
-    // NOLINTEND(readability-magic-numbers)
-
-    return result;
-}
+constexpr auto CAMERA_START{ glm::vec3(214.f, 90.f, 64.f) };
+constexpr auto CAMERA_TARGET{ glm::vec3(64.f, 30.f, 64.f) };
 
 } // namespace
 
 Application::Application()
+    : m_renderer{
+        m_device,
+        std::filesystem::path(SHADER_DIR) / "voxel.comp.spv",
+        makeTestGrid(),
+        makeTestPalette(),
+        m_swapchain.extent(),
+    }
 {
-    createCommandObjects();
-    createVoxelResources();
-    createOutputImage();
-    writeDescriptors();
+    m_camera.setPosition(::CAMERA_START);
+    m_camera.lookAt(::CAMERA_TARGET);
+
+    createFrames();
 }
 
 Application::~Application()
@@ -120,37 +60,36 @@ Application::~Application()
 
 void Application::run()
 {
-    constexpr auto MS_FRAME_MOD{ 1000.0 };
+    constexpr auto TITLE_UPDATE_INTERVAL{ 0.5 };
+    constexpr auto MS_PER_SECOND{ 1000.0 };
+    constexpr auto MAX_DELTA_TIME{ 0.1f };
 
     double lastTime{ glfwGetTime() };
+    double lastTitleUpdate{ lastTime };
     int frameCount{ 0 };
 
     while(glfwWindowShouldClose(m_window.handle()) != GLFW_TRUE)
     {
         glfwPollEvents();
+        m_input.update();
 
-        if(glfwGetKey(m_window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
-            glfwSetWindowShouldClose(m_window.handle(), GLFW_TRUE);
-
-        ++frameCount;
         const double now{ glfwGetTime() };
+        update(std::min(static_cast<float>(now - lastTime), MAX_DELTA_TIME));
+        lastTime = now;
 
-        drawFrame(static_cast<float>(now));
+        drawFrame();
+        ++frameCount;
 
-        if(now - lastTime >= 0.5)
+        if(const double elapsed{ now - lastTitleUpdate }; elapsed >= TITLE_UPDATE_INTERVAL)
         {
-            std::array<char, 128> titleBuffer{}; // NOLINT(readability-magic-numbers)
-            std::snprintf(
-                titleBuffer.data(),
-                titleBuffer.size(),
-                "voxel compute - %.1f ms/frame (%d fps)",
-                MS_FRAME_MOD * (now - lastTime) / frameCount,
-                static_cast<int>(frameCount / (now - lastTime))
-            );
+            const auto title{ std::format(
+                "voxel compute - {:.1f} ms/frame ({} fps)",
+                MS_PER_SECOND * elapsed / frameCount,
+                static_cast<int>(frameCount / elapsed)
+            ) };
+            glfwSetWindowTitle(m_window.handle(), title.c_str());
 
-            glfwSetWindowTitle(m_window.handle(), titleBuffer.data());
-
-            lastTime = now;
+            lastTitleUpdate = now;
             frameCount = 0;
         }
     }
@@ -158,7 +97,7 @@ void Application::run()
     vkDeviceWaitIdle(m_device.handle());
 }
 
-void Application::createCommandObjects()
+void Application::createFrames()
 {
     std::array<VkCommandBuffer, FRAMES_IN_FLIGHT> cmdBuffers{};
     VkCommandBufferAllocateInfo cmdBufferAI{};
@@ -174,6 +113,7 @@ void Application::createCommandObjects()
     VkFenceCreateInfo fenceCI{};
     fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     fenceCI.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
     for(std::size_t i{ 0 }; i < m_frames.size(); ++i)
     {
         m_frames.at(i).cmdBuffer = cmdBuffers.at(i);
@@ -182,105 +122,15 @@ void Application::createCommandObjects()
     }
 }
 
-void Application::createVoxelResources()
+void Application::update(float deltaTime)
 {
-    std::vector<std::uint8_t> scene{ ::makeScene() };
+    if(m_input.keyPresed(GLFW_KEY_ESCAPE))
+        glfwSetWindowShouldClose(m_window.handle(), GLFW_TRUE);
 
-    yar::Buffer staging{
-        yar::Buffer(m_device, scene.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, yar::Buffer::MemoryUsage::HostVisible)
-    };
+    if(m_input.keyPresed(GLFW_KEY_TAB))
+        m_input.setCaptureMouse(!m_input.mouseCaptured());
 
-    staging.upload(scene);
-
-    m_voxels = yar::Image(
-        m_device,
-        VK_IMAGE_TYPE_3D,
-        yar::voxels::VOXEL_FORMAT,
-        { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM },
-        VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
-    );
-
-    VkCommandBuffer cmdBuffer{ m_device.beginOneTime() };
-
-    yar::imageBarrier(
-        cmdBuffer,
-        m_voxels.handle(),
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-        0,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
-        VK_ACCESS_TRANSFER_WRITE_BIT
-    );
-
-    VkBufferImageCopy region{};
-    region.imageSubresource = {
-        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-        .mipLevel = 0,
-        .baseArrayLayer = 0,
-        .layerCount = 1,
-    };
-    region.imageExtent = { .width = ::GRID_DIM, .height = ::GRID_DIM, .depth = ::GRID_DIM };
-    vkCmdCopyBufferToImage(
-        cmdBuffer, staging.handle(), m_voxels.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
-    );
-
-    yar::imageBarrier(
-        cmdBuffer,
-        m_voxels.handle(),
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        VK_IMAGE_LAYOUT_GENERAL,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
-        VK_ACCESS_TRANSFER_WRITE_BIT,
-        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        VK_ACCESS_SHADER_READ_BIT
-    );
-
-    m_device.endOneTime(cmdBuffer);
-
-    m_palette = yar::Buffer(
-        m_device, yar::voxels::PALETTE_BYTES, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, yar::Buffer::MemoryUsage::HostVisible
-    );
-
-    m_palette.upload(makePalette());
-}
-
-void Application::createOutputImage()
-{
-    const auto extent{ m_swapchain.extent() };
-
-    m_output = yar::Image(
-        m_device,
-        VK_IMAGE_TYPE_2D,
-        ::OUTPUT_FORMAT,
-        { .width = extent.width, .height = extent.height, .depth = 1 },
-        VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-        VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT
-    );
-
-    VkCommandBuffer cmdBuffer{ m_device.beginOneTime() };
-
-    yar::imageBarrier(
-        cmdBuffer,
-        m_output.handle(),
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_GENERAL,
-        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-        0,
-        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        VK_ACCESS_SHADER_WRITE_BIT
-    );
-
-    m_device.endOneTime(cmdBuffer);
-}
-
-void Application::writeDescriptors()
-{
-    yar::DescriptorWriter{}
-        .storageImage(bindings::OUTPUT, m_output.descriptorInfo())
-        .storageImage(bindings::VOXELS, m_voxels.descriptorInfo())
-        .uniformBuffer(bindings::PALETTE, m_palette.descriptorInfo())
-        .update(m_device, m_descriptorSet);
+    m_cameraController.update(m_camera, m_input, deltaTime);
 }
 
 void Application::onResize()
@@ -295,51 +145,12 @@ void Application::onResize()
 
     vkDeviceWaitIdle(m_device.handle());
     m_swapchain.recreate(extent);
-
-    createOutputImage();
-    writeDescriptors();
+    m_renderer.resize(m_swapchain.extent());
 }
 
-void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage, float deltaTime)
+void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage)
 {
-    constexpr auto center{ glm::vec3(64.f, 30.f, 64.f) };
-    const glm::vec3 pos{ center
-                         + glm::vec3(std::cos(deltaTime * 0.4f) * 150.f, 60.f, std::sin(deltaTime * 0.4f) * 150.f) };
-    const glm::vec3 fwd{ glm::normalize(center - pos) };
-    const glm::vec3 right{ glm::normalize(glm::cross(fwd, glm::vec3(0.f, 1.f, 0.f))) };
-    const glm::vec3 up{ glm::cross(right, fwd) };
-
-    const auto extent{ m_swapchain.extent() };
-
-    const PushConstants pushConstants{
-        .camPos = glm::vec4(pos, 0.f),
-        .camFwd = glm::vec4(fwd, 0.f),
-        .camRight = glm::vec4(right, 0.f),
-        .camUp = glm::vec4(up, 0.f),
-        .params = glm::vec4(
-            std::tan(glm::radians(60.f) * 0.5f),
-            (static_cast<float>(extent.width) / static_cast<float>(extent.height)),
-            0.f,
-            0.f
-        ),
-    };
-
-    m_pipeline.bind(cmdBuffer, m_descriptorSet);
-    m_pipeline.pushConstants(cmdBuffer, pushConstants);
-
-    // NOLINTNEXTLINE(readability-magic-numbers)
-    vkCmdDispatch(cmdBuffer, (extent.width + 7) / 8, (extent.height + 7) / 8, 1);
-
-    yar::imageBarrier(
-        cmdBuffer,
-        m_output.handle(),
-        VK_IMAGE_LAYOUT_GENERAL,
-        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        VK_ACCESS_SHADER_WRITE_BIT,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
-        VK_ACCESS_TRANSFER_READ_BIT
-    );
+    m_renderer.render(cmdBuffer, m_camera);
 
     yar::imageBarrier(
         cmdBuffer,
@@ -352,6 +163,9 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
         VK_ACCESS_TRANSFER_WRITE_BIT
     );
 
+    const auto srcExtent{ m_renderer.outputExtent() };
+    const auto dstExtent{ m_swapchain.extent() };
+
     VkImageBlit blit{};
     blit.srcSubresource = {
         .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
@@ -359,27 +173,22 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
         .baseArrayLayer = 0,
         .layerCount = 1,
     };
-    blit.dstSubresource = {
-        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-        .mipLevel = 0,
-        .baseArrayLayer = 0,
-        .layerCount = 1,
-    };
+    blit.dstSubresource = blit.srcSubresource;
     blit.srcOffsets[1] = {
-        .x = static_cast<std::int32_t>(extent.width),
-        .y = static_cast<std::int32_t>(extent.height),
+        .x = static_cast<std::int32_t>(srcExtent.width),
+        .y = static_cast<std::int32_t>(srcExtent.height),
         .z = 1,
     };
     blit.dstOffsets[1] = {
-        .x = static_cast<std::int32_t>(extent.width),
-        .y = static_cast<std::int32_t>(extent.height),
+        .x = static_cast<std::int32_t>(dstExtent.width),
+        .y = static_cast<std::int32_t>(dstExtent.height),
         .z = 1,
     };
 
     vkCmdBlitImage(
         cmdBuffer,
-        m_output.handle(),
-        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        m_renderer.outputImage(),
+        VK_IMAGE_LAYOUT_GENERAL,
         swapchainImage,
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         1,
@@ -397,19 +206,9 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
         VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
         0
     );
-    yar::imageBarrier(
-        cmdBuffer,
-        m_output.handle(),
-        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-        VK_IMAGE_LAYOUT_GENERAL,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
-        0,
-        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        VK_ACCESS_SHADER_WRITE_BIT
-    );
 }
 
-void Application::drawFrame(float passedTime)
+void Application::drawFrame()
 {
     auto& frame{ m_frames.at(m_frameIndex) };
     yar::chk(
@@ -431,13 +230,13 @@ void Application::drawFrame(float passedTime)
     cmdBufferBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     yar::chk(vkBeginCommandBuffer(frame.cmdBuffer, &cmdBufferBI));
 
-    recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex), passedTime);
+    recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex));
 
     yar::chk(vkEndCommandBuffer(frame.cmdBuffer));
 
     const VkSemaphore& renderFinishedSem{ m_swapchain.renderFinishedSemaphore(imageIndex) };
 
-    VkPipelineStageFlags waitStage{ VK_PIPELINE_STAGE_TRANSFER_BIT };
+    constexpr VkPipelineStageFlags waitStage{ VK_PIPELINE_STAGE_TRANSFER_BIT };
     VkSubmitInfo submitInfo{};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submitInfo.waitSemaphoreCount = 1;
