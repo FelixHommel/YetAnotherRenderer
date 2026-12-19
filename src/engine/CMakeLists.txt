@@ -19,6 +19,7 @@ add_library(
     ./input/Input.cpp
     ./scene/Camera.cpp
     ./scene/FlyCameraController.cpp
+    ./voxels/VoxelRenderer.cpp
 )
 
 target_sources(
@@ -46,6 +47,7 @@ target_sources(
                 ./scene/Camera.hpp
                 ./scene/FlyCameraController.hpp
                 ./voxels/VoxelDefinitions.hpp
+                ./voxels/VoxelRenderer.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
