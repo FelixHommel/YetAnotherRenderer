@@ -65,6 +65,9 @@ using UniqueImage = UniqueHandle<VkImage, vkDestroyImage>;
 using UniqueImageView = UniqueHandle<VkImageView, vkDestroyImageView>;
 using UniqueBuffer = UniqueHandle<VkBuffer, vkDestroyBuffer>;
 using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory, vkFreeMemory>;
+using UniqueCommandPool = UniqueHandle<VkCommandPool, vkDestroyCommandPool>;
+using UniqueSemaphore = UniqueHandle<VkSemaphore, vkDestroySemaphore>;
+using UniqueFence = UniqueHandle<VkFence, vkDestroyFence>;
 
 } // namespace yar
 

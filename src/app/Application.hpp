@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FrameContext.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/Instance.hpp"
 #include "graphics/Surface.hpp"
@@ -14,8 +15,8 @@
 #include <glm/glm.hpp>
 #include <vulkan/vulkan_core.h>
 
-#include <array>
 #include <cstdint>
+#include <vector>
 
 class Application
 {
@@ -31,13 +32,6 @@ public:
     void run();
 
 private:
-    struct Frame
-    {
-        VkCommandBuffer cmdBuffer{ VK_NULL_HANDLE };
-        VkSemaphore imageAvailableSem{ VK_NULL_HANDLE };
-        VkFence inFlight{ VK_NULL_HANDLE };
-    };
-
     static constexpr auto WINDOW_WIDTH{ 1280 };
     static constexpr auto WINDOW_HEIGHT{ 720 };
     static constexpr std::uint32_t FRAMES_IN_FLIGHT{ 2 };
@@ -60,10 +54,8 @@ private:
 
     yar::VoxelRenderer m_renderer;
 
-    std::array<Frame, FRAMES_IN_FLIGHT> m_frames;
+    std::vector<FrameContext> m_frames;
     std::uint32_t m_frameIndex{ 0 };
-
-    void createFrames();
 
     void update(float deltaTime);
     void onResize();

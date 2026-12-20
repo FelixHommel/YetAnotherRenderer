@@ -1,6 +1,6 @@
 #include "Application.hpp"
+#include "FrameContext.hpp"
 #include "TestScene.hpp"
-#include "VulkanCheck.hpp"
 #include "graphics/Barrier.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/Swapchain.hpp"
@@ -12,13 +12,9 @@
 #include <vulkan/vulkan_core.h>
 
 #include <algorithm>
-#include <array>
-#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <limits>
 
 #if !defined(SHADER_DIR)
 #    define SHADER_DIR "."
@@ -41,21 +37,17 @@ Application::Application()
         m_swapchain.extent(),
     }
 {
+    m_frames.reserve(FRAMES_IN_FLIGHT);
+    for(std::uint32_t i{ 0 }; i < FRAMES_IN_FLIGHT; ++i)
+        m_frames.emplace_back(m_device);
+
     m_camera.setPosition(::CAMERA_START);
     m_camera.lookAt(::CAMERA_TARGET);
-
-    createFrames();
 }
 
 Application::~Application()
 {
     vkDeviceWaitIdle(m_device.handle());
-
-    for(auto& frame : m_frames)
-    {
-        vkDestroySemaphore(m_device.handle(), frame.imageAvailableSem, nullptr);
-        vkDestroyFence(m_device.handle(), frame.inFlight, nullptr);
-    }
 }
 
 void Application::run()
@@ -95,31 +87,6 @@ void Application::run()
     }
 
     vkDeviceWaitIdle(m_device.handle());
-}
-
-void Application::createFrames()
-{
-    std::array<VkCommandBuffer, FRAMES_IN_FLIGHT> cmdBuffers{};
-    VkCommandBufferAllocateInfo cmdBufferAI{};
-    cmdBufferAI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    cmdBufferAI.commandPool = m_device.commandPool();
-    cmdBufferAI.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    cmdBufferAI.commandBufferCount = static_cast<std::uint32_t>(cmdBuffers.size());
-    yar::chk(vkAllocateCommandBuffers(m_device.handle(), &cmdBufferAI, cmdBuffers.data()));
-
-    VkSemaphoreCreateInfo semaphoreCI{};
-    semaphoreCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-    VkFenceCreateInfo fenceCI{};
-    fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    fenceCI.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-
-    for(std::size_t i{ 0 }; i < m_frames.size(); ++i)
-    {
-        m_frames.at(i).cmdBuffer = cmdBuffers.at(i);
-        yar::chk(vkCreateSemaphore(m_device.handle(), &semaphoreCI, nullptr, &m_frames.at(i).imageAvailableSem));
-        yar::chk(vkCreateFence(m_device.handle(), &fenceCI, nullptr, &m_frames.at(i).inFlight));
-    }
 }
 
 void Application::update(float deltaTime)
@@ -211,42 +178,20 @@ void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainIma
 void Application::drawFrame()
 {
     auto& frame{ m_frames.at(m_frameIndex) };
-    yar::chk(
-        vkWaitForFences(m_device.handle(), 1, &frame.inFlight, VK_TRUE, std::numeric_limits<std::uint64_t>::max())
-    );
+    frame.waitForGPU();
 
-    const auto [imageIndex, acquireStatus]{ m_swapchain.acquire(frame.imageAvailableSem) };
+    const auto [imageIndex, acquireStatus]{ m_swapchain.acquire(frame.imageAvailable()) };
     if(acquireStatus == yar::Swapchain::Status::OutOfDate)
     {
         onResize();
         return;
     }
 
-    yar::chk(vkResetFences(m_device.handle(), 1, &frame.inFlight));
-    yar::chk(vkResetCommandBuffer(frame.cmdBuffer, 0));
+    frame.begin();
+    recordCommands(frame.commandBuffer(), m_swapchain.image(imageIndex));
+    frame.end();
 
-    VkCommandBufferBeginInfo cmdBufferBI{};
-    cmdBufferBI.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    cmdBufferBI.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    yar::chk(vkBeginCommandBuffer(frame.cmdBuffer, &cmdBufferBI));
-
-    recordCommands(frame.cmdBuffer, m_swapchain.image(imageIndex));
-
-    yar::chk(vkEndCommandBuffer(frame.cmdBuffer));
-
-    const VkSemaphore& renderFinishedSem{ m_swapchain.renderFinishedSemaphore(imageIndex) };
-
-    constexpr VkPipelineStageFlags waitStage{ VK_PIPELINE_STAGE_TRANSFER_BIT };
-    VkSubmitInfo submitInfo{};
-    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submitInfo.waitSemaphoreCount = 1;
-    submitInfo.pWaitSemaphores = &frame.imageAvailableSem;
-    submitInfo.pWaitDstStageMask = &waitStage;
-    submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &frame.cmdBuffer;
-    submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores = &renderFinishedSem;
-    yar::chk(vkQueueSubmit(m_device.queue(), 1, &submitInfo, frame.inFlight));
+    frame.submit(m_device.queue(), VK_PIPELINE_STAGE_TRANSFER_BIT, m_swapchain.renderFinishedSemaphore(imageIndex));
 
     if(m_swapchain.present(imageIndex) != yar::Swapchain::Status::Ok || m_window.wasResized())
     {

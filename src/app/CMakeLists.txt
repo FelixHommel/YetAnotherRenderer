@@ -1,11 +1,19 @@
 set(NAME "YetAnotherRendererApp")
 include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
-add_executable(${NAME} ./main.cpp ./Application.cpp ./TestScene.cpp)
+add_executable(
+    ${NAME}
+    ./main.cpp
+    ./Application.cpp
+    ./TestScene.cpp
+    ./FrameContext.cpp
+)
 
 target_sources(
     ${NAME}
-    PRIVATE FILE_SET HEADERS FILES ./Application.hpp ./TestScene.hpp
+    PRIVATE
+        FILE_SET HEADERS
+            FILES ./Application.hpp ./TestScene.hpp ./FrameContext.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
