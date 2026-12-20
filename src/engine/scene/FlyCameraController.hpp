@@ -2,7 +2,9 @@
 
 #include "input/Input.hpp"
 #include "scene/Camera.hpp"
+
 #include <utility>
+
 namespace yar
 {
 
