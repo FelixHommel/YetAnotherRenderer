@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <vector>
 
+/// \brief The application is driving the rendering loop and connecting all the pieces together.
 class Application
 {
 public:

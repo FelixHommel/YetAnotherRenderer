@@ -5,6 +5,7 @@
 
 #include <vulkan/vulkan_core.h>
 
+/// \brief Helper resource to manage frame cycle.
 class FrameContext
 {
 public:
@@ -15,6 +16,7 @@ public:
     void begin();
     void end();
 
+    /// \brief Submit the frame to a queue.
     void submit(VkQueue queue, VkPipelineStageFlags waitStage, VkSemaphore signalSemaphore);
 
     [[nodiscard]] VkCommandBuffer commandBuffer() const noexcept { return m_cmdBuffer; }
