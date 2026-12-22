@@ -28,8 +28,8 @@ public:
 
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
-    Device(Device&& other) noexcept;
-    Device& operator=(Device&& other) noexcept;
+    Device(Device&& other) = delete;
+    Device& operator=(Device&& other) = delete;
 
     [[nodiscard]] VkDevice handle() const noexcept { return m_device; }
     [[nodiscard]] VkPhysicalDevice physicalDevice() const noexcept { return m_physicalDevice; }
@@ -64,8 +64,6 @@ private:
     void createCommandPool();
 
     std::vector<VkPhysicalDevice> getAllPhysicalDevices();
-
-    void destroy();
 };
 
 } // namespace yar

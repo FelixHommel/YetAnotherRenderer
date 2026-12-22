@@ -14,7 +14,6 @@
 #include <cstring>
 #include <optional>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace
@@ -83,36 +82,13 @@ Device::Device(const Instance& instance, const Surface& surface, const Requireme
 
 Device::~Device()
 {
-    destroy();
-}
+    if(m_device == VK_NULL_HANDLE)
+        return;
 
-Device::Device(Device&& other) noexcept
-    : m_instance{ std::exchange(other.m_instance, VK_NULL_HANDLE) }
-    , m_physicalDevice{ std::exchange(other.m_physicalDevice, VK_NULL_HANDLE) }
-    , m_device{ std::exchange(other.m_device, VK_NULL_HANDLE) }
-    , m_memoryProperties{ std::exchange(other.m_memoryProperties, {}) }
-    , m_queueFamily{ std::exchange(other.m_queueFamily, 0) }
-    , m_queue{ std::exchange(other.m_queue, VK_NULL_HANDLE) }
-    , m_allocator{ std::exchange(other.m_allocator, VK_NULL_HANDLE) }
-    , m_cmdPool{ std::exchange(other.m_cmdPool, VK_NULL_HANDLE) }
-{}
-Device& Device::operator=(Device&& other) noexcept
-{
-    if(this == &other)
-        return *this;
+    vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
+    vmaDestroyAllocator(m_allocator);
 
-    destroy();
-
-    m_instance = std::exchange(other.m_instance, VK_NULL_HANDLE);
-    m_physicalDevice = std::exchange(other.m_physicalDevice, VK_NULL_HANDLE);
-    m_device = std::exchange(other.m_device, VK_NULL_HANDLE);
-    m_memoryProperties = std::exchange(other.m_memoryProperties, {});
-    m_queueFamily = std::exchange(other.m_queueFamily, 0);
-    m_queue = std::exchange(other.m_queue, VK_NULL_HANDLE);
-    m_allocator = std::exchange(other.m_allocator, VK_NULL_HANDLE);
-    m_cmdPool = std::exchange(other.m_cmdPool, VK_NULL_HANDLE);
-
-    return *this;
+    vkDestroyDevice(m_device, nullptr);
 }
 
 std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const
@@ -277,17 +253,6 @@ std::vector<VkPhysicalDevice> Device::getAllPhysicalDevices()
     vkEnumeratePhysicalDevices(m_instance, &physicalDeviceCount, physicalDevices.data());
 
     return physicalDevices;
-}
-
-void Device::destroy()
-{
-    if(m_device == VK_NULL_HANDLE)
-        return;
-
-    vkDestroyCommandPool(m_device, m_cmdPool, nullptr);
-    vmaDestroyAllocator(m_allocator);
-
-    vkDestroyDevice(m_device, nullptr);
 }
 
 } // namespace yar
