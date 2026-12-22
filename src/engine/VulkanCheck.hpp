@@ -9,6 +9,10 @@
 #include <spdlog/spdlog.h>
 #include <vulkan/vulkan.h>
 
+#if !defined(YAR_DEBUG)
+#    define YAR_DEBUG 0
+#endif
+
 namespace std
 {
 
@@ -23,7 +27,10 @@ struct formatter<VkResult> : formatter<int>
 
 } // namespace std
 
-namespace
+namespace yar
+{
+
+namespace detail
 {
 
 template<typename T>
@@ -45,27 +52,20 @@ struct chkTraits<bool>
     static int exitCode([[maybe_unused]] bool result) { return 1; }
 };
 
-} // namespace
-
-#if !defined(YAR_DEBUG)
-#    define YAR_DEBUG 0
-#endif
-
-namespace yar
-{
+} // namespace detail
 
 template<typename T>
 inline void chk(T result, std::string_view msg = {})
 {
 #if YAR_DEBUG
-    if(::chkTraits<T>::failed(result))
+    if(detail::chkTraits<T>::failed(result))
     {
         if(msg.empty())
-            spdlog::error("{}", ::chkTraits<T>::message(result));
+            spdlog::error("{}", detail::chkTraits<T>::message(result));
         else
-            spdlog::error("{}: {}", ::chkTraits<T>::message(result), msg);
+            spdlog::error("{}: {}", detail::chkTraits<T>::message(result), msg);
 
-        std::exit(::chkTraits<T>::exitCode(result));
+        std::exit(detail::chkTraits<T>::exitCode(result));
     }
 #endif
 }
