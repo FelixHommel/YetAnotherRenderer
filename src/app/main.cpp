@@ -6,6 +6,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <exception>
+
 int main()
 {
 #if YAR_DEBUG
@@ -14,11 +16,13 @@ int main()
 
     try
     {
-        Application{}.run();
+        Application app{};
+        app.run();
     }
-    catch(...)
+    catch(const std::exception& e)
     {
-        spdlog::error("Application threw an error");
+        spdlog::error("Application threw an error:\n{}", e.what());
+        return 1;
     }
 
     return 0;
