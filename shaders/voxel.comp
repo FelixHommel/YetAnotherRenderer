@@ -20,7 +20,7 @@ layout(push_constant) uniform PC {
 /// \param rd The direction of the ray
 /// \param hitCell The position of the cell that was hit in world space
 /// \param hitNormal The normal of the face of the cell that was hit
-/// \param hitT How many cells the ray had to travel until it hit something
+/// \param hitT The distance along the ray that needed to be traveled until something was hit
 ///
 /// \returns *true* if the ray hit something, *false* otherwise
 bool traceGrid(vec3 ro, vec3 rd, out ivec3 hitCell, out vec3 hitNormal, out float hitT, out uint colorIndex)
