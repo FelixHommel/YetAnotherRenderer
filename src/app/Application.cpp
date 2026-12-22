@@ -108,6 +108,9 @@ void Application::onResize()
     {
         glfwWaitEvents();
         extent = m_window.framebufferExtent();
+
+        if(glfwWindowShouldClose(m_window.handle()) == GLFW_TRUE)
+            break;
     }
 
     vkDeviceWaitIdle(m_device.handle());
