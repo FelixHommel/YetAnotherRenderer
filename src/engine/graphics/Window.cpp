@@ -1,10 +1,11 @@
 #include "Window.hpp"
+#include "FatalFailure.hpp"
 #include "VulkanCheck.hpp"
-#include <cstdint>
 
 #include <GLFW/glfw3.h>
 #include <vulkan/vulkan_core.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -19,6 +20,10 @@ Window::Window(int width, int height, std::string title)
     m_window = std::unique_ptr<GLFWwindow, GlfwWindowDeleter>(
         glfwCreateWindow(width, height, title.c_str(), nullptr, nullptr), {}
     );
+
+    if(m_window == nullptr)
+        fatal("Failed to open a window");
+
     glfwSetWindowUserPointer(m_window.get(), this);
 
     glfwSetFramebufferSizeCallback(m_window.get(), [](GLFWwindow* window, int, int) {
