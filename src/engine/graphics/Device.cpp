@@ -218,24 +218,24 @@ void Device::pickPhysicalDevice(const Surface& surface, const Requirements& requ
 
 void Device::createDevice()
 {
-    constexpr float priority{ 1.f };
+    constexpr float PRIORITY{ 1.f };
     VkDeviceQueueCreateInfo deviceQueueCI{};
     deviceQueueCI.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
     deviceQueueCI.queueFamilyIndex = m_queueFamily;
     deviceQueueCI.queueCount = 1;
-    deviceQueueCI.pQueuePriorities = &priority;
+    deviceQueueCI.pQueuePriorities = &PRIORITY;
 
     VkPhysicalDeviceFeatures physicalDeviceFeatures{};
     physicalDeviceFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
 
-    constexpr std::array<const char*, 1> extensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+    constexpr std::array<const char*, 1> EXTENSIONS{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
     VkDeviceCreateInfo deviceCI{};
     deviceCI.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     deviceCI.queueCreateInfoCount = 1;
     deviceCI.pQueueCreateInfos = &deviceQueueCI;
-    deviceCI.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+    deviceCI.enabledExtensionCount = static_cast<std::uint32_t>(EXTENSIONS.size());
     deviceCI.pEnabledFeatures = &physicalDeviceFeatures;
-    deviceCI.ppEnabledExtensionNames = extensions.data();
+    deviceCI.ppEnabledExtensionNames = EXTENSIONS.data();
     chk(vkCreateDevice(m_physicalDevice, &deviceCI, nullptr, &m_device));
 
     vkGetDeviceQueue(m_device, m_queueFamily, 0, &m_queue);

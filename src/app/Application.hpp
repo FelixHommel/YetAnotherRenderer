@@ -36,7 +36,7 @@ private:
     static constexpr auto WINDOW_WIDTH{ 1280 };
     static constexpr auto WINDOW_HEIGHT{ 720 };
     static constexpr std::uint32_t FRAMES_IN_FLIGHT{ 2 };
-    static inline const yar::Device::Requirements DEVICE_REQUIREMENTS{ .formats = { yar::voxels::VOXEL_FORMAT } };
+    static inline const yar::Device::Requirements deviceRequirements{ .formats = { yar::voxels::VOXEL_FORMAT } };
     static constexpr yar::FlyCameraSettings CAMERA_SETTINGS{
         .moveSpeed = 30.f,
         .fastMultiplier = 4.f,
@@ -46,7 +46,7 @@ private:
     yar::Window m_window{ WINDOW_WIDTH, WINDOW_HEIGHT, "voxel compute" };
     yar::Instance m_instance;
     yar::Surface m_surface{ m_instance, m_window };
-    yar::Device m_device{ m_instance, m_surface, DEVICE_REQUIREMENTS };
+    yar::Device m_device{ m_instance, m_surface, deviceRequirements };
     yar::Swapchain m_swapchain{ m_device, m_surface, m_window.framebufferExtent() };
 
     yar::Input m_input{ m_window };

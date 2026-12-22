@@ -103,7 +103,7 @@ Checks: >
   modernize-use-starts-ends-with,
   modernize-use-using,
   performance-enum-size,
-  performance-prefer-single-char-overloads
+  performance-prefer-single-char-overloads,
   performance-for-range-copy,
   performance-inefficient-algorithm,
   performance-inefficient-string-concatenation,
@@ -145,14 +145,17 @@ Checks: >
   readability-static-accessed-through-instance,
   readability-static-definition-in-anonymous-namespace,
   readability-string-compare,
+  readability-identifier-naming,
 CheckOptions:
   - { key: bugprone-misplaced-widening-cast.CheckImplicitCasts, value: true }
   - { key: misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic, value: true }
-  - { key: readability-identifier-naming.ClassCase, value: CamelBack }
+  - { key: readability-identifier-naming.ClassCase, value: CamelCase }
+  - { key: readability-identifier-naming.StructCase, value: CamelCase }
   - { key: readability-identifier-naming.FunctionCase, value: camelBack }
   - { key: readability-identifier-naming.VariableCase, value: camelBack }
   - { key: readability-identifier-naming.ParameterCase, value: camelBack }
   - { key: readability-identifier-naming.MemberCase, value: camelBack }
+  - { key: readability-identifier-naming.ConstexprVariableCase, value: UPPER_CASE }
   - { key: readability-identifier-naming.ProtectedMemberPrefix, value: m_ }
   - { key: readability-identifier-naming.PrivateMemberPrefix, value: m_ }
   - { key: misc-include-cleaner.IgnoreHeaders, value: "glm/.*;ft2build.h;FT_FREETYPE_H;catch2/trompeloeil.hpp" }
