@@ -13,7 +13,6 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
-#include <span>
 #include <vector>
 
 namespace
@@ -89,22 +88,6 @@ Device::~Device()
     vmaDestroyAllocator(m_allocator);
 
     vkDestroyDevice(m_device, nullptr);
-}
-
-std::uint32_t Device::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const
-{
-    const std::span<const VkMemoryType> memoryTypes{ m_memoryProperties.memoryTypes,
-                                                     m_memoryProperties.memoryTypeCount };
-
-    for(std::uint32_t bitshiftOffset{ 0 }; const auto& type : memoryTypes)
-    {
-        if(((typeBits & (1u << bitshiftOffset)) != 0u) && (type.propertyFlags & propertyFlags) == propertyFlags)
-            return bitshiftOffset;
-
-        ++bitshiftOffset;
-    }
-
-    fatal("no suitable memory type found");
 }
 
 VkCommandBuffer Device::beginOneTime() const
@@ -188,8 +171,6 @@ void Device::pickPhysicalDevice(const Surface& surface, const Requirements& requ
     VkPhysicalDeviceProperties properties;
     vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
     spdlog::info("Selected GPU: {}", properties.deviceName);
-
-    vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &m_memoryProperties);
 }
 
 void Device::createDevice()

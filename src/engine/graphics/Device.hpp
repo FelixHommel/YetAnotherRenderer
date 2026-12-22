@@ -38,7 +38,6 @@ public:
     [[nodiscard]] VmaAllocator allocator() const noexcept { return m_allocator; }
     [[nodiscard]] VkCommandPool commandPool() const noexcept { return m_cmdPool; }
 
-    [[nodiscard]] std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags propertyFlags) const;
     [[nodiscard]] VkCommandBuffer beginOneTime() const;
     void endOneTime(VkCommandBuffer cmdBuffer) const;
 
@@ -47,8 +46,6 @@ private:
 
     VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
     VkDevice m_device{ VK_NULL_HANDLE };
-
-    VkPhysicalDeviceMemoryProperties m_memoryProperties{};
 
     // NOTE: Extract Queue to separate class once more than one queue are needed
     std::uint32_t m_queueFamily{ 0 };

@@ -43,7 +43,7 @@ namespace yar
 {
 
 Buffer::Buffer(const Device& device, VkDeviceSize size, VkBufferUsageFlags usage, MemoryUsage memoryUsage)
-    : m_device{ device.handle() }, m_size{ size }
+    : m_size{ size }
 {
     VkBufferCreateInfo bufferCI{};
     bufferCI.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;

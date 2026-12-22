@@ -50,8 +50,6 @@ public:
     }
 
 private:
-    VkDevice m_device{ VK_NULL_HANDLE };
-
     VkDeviceSize m_size{ 0 };
     UniqueVmaBuffer m_buffer;
 
