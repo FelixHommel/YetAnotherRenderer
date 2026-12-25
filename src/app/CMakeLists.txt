@@ -32,7 +32,7 @@ target_compile_options(
 
 target_link_libraries(
     ${NAME}
-    PRIVATE YetAnotherRendererEngine glm::glm spdlog::spdlog
+    PRIVATE VoxParser YetAnotherRendererEngine glm::glm spdlog::spdlog
 )
 target_include_directories(${NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

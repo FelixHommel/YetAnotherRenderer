@@ -4,6 +4,8 @@
     "glm",
     "spdlog",
     "vulkan",
-    "vulkan-memory-allocator"
+    "vulkan-memory-allocator",
+    "catch2",
+    "trompeloeil"
   ]
 }
