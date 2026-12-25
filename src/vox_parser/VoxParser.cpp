@@ -1,199 +1,184 @@
 #include "VoxParser.hpp"
-#include "chunks/VoxChunkHeader.hpp"
-#include "chunks/VoxChunkId.hpp"
-#include "components/VoxDocument.hpp"
-#include "components/VoxModel.hpp"
-#include "components/VoxPalette.hpp"
-#include "components/VoxVersion.hpp"
+#include "VoxDocument.hpp"
+#include "VoxError.hpp"
+#include "VoxPalette.hpp"
+#include "format/Chunk.hpp"
+#include "format/ChunkParsers.hpp"
 #include "utility/BinaryReader.hpp"
-#include "utility/VoxBuilder.hpp"
-#include "utility/VoxError.hpp"
-
-#include <glm/glm.hpp>
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <ios>
+#include <optional>
 #include <span>
-#include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace
 {
 
-constexpr auto MAGIC_BYTES{ 4uz };
-constexpr auto CHUNK_ID_BYTES{ 4uz };
+using yar::vox::makeError;
+using yar::vox::VoxError;
+using yar::vox::VoxResult;
 
-constexpr auto MAGIC_VALUE{ "VOX " };
-
-std::vector<std::byte> readFileToBytes(const std::filesystem::path& filepath)
+VoxResult<std::vector<std::byte>> readFile(const std::filesystem::path& filepath)
 {
-    std::ifstream file{ filepath, std::ios::binary | std::ios::ate };
-    file.unsetf(std::ios::skipws);
+    const auto fail{ [&filepath] {
+        return makeError(VoxError::Cause::FileAccess, std::format("Could not read file: {}", filepath.string()));
+    } };
 
-    const auto size{ file.tellg() };
-    std::vector<std::byte> buffer(static_cast<std::size_t>(size));
+    std::error_code error;
+    const auto size{ std::filesystem::file_size(filepath, error) };
+    if(error)
+        return fail();
 
-    file.seekg(0, std::ios::beg);
-    file.read(reinterpret_cast<char*>(buffer.data()), size);
+    std::ifstream file{ filepath, std::ios::binary };
+    if(!file)
+        return fail();
+
+    std::vector<std::byte> buffer(size);
+    file.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(size));
+    if(!file)
+        return fail();
 
     return buffer;
 }
 
-yar::vox::VoxHeader readChunkHeader(yar::vox::BinaryReader& reader)
+/// \brief Builds up a document chunk by chunk and checks that the chunks fit together.
+class DocumentAssembler
 {
-    const yar::vox::ChunkId chunkId{ yar::vox::fromString(reader.take<std::string>(CHUNK_ID_BYTES)) };
-    const auto contentBytes{ reader.take<std::uint32_t>() };
-    const auto childrenBytes{ reader.take<std::uint32_t>() };
-
-    return { .id = chunkId, .contentBytes = contentBytes, .childrenChunksBytes = childrenBytes };
-}
-
-std::uint32_t parsePackChunk(yar::vox::BinaryReader& reader)
-{
-    return reader.take<std::uint32_t>();
-}
-
-glm::uvec3 parseSizeChunk(yar::vox::BinaryReader& reader)
-{
-    const auto x{ reader.take<std::uint32_t>() };
-    const auto y{ reader.take<std::uint32_t>() };
-    const auto z{ reader.take<std::uint32_t>() };
-
-    return { x, y, z };
-}
-
-std::vector<glm::u8vec4> parseXyziChunk(yar::vox::BinaryReader& reader)
-{
-    // NOLINTNEXTLINE(readability-identifier-naming): this is in line with the vox spec
-    const auto N{ reader.take<std::uint32_t>() };
-
-    std::vector<glm::u8vec4> voxels;
-    voxels.reserve(static_cast<std::size_t>(N));
-
-    for(auto it{ 0u }; it < N; ++it)
+public:
+    explicit DocumentAssembler(std::uint32_t version)
     {
-        const auto x{ reader.take<std::uint8_t>() };
-        const auto y{ reader.take<std::uint8_t>() };
-        const auto z{ reader.take<std::uint8_t>() };
-        const auto i{ reader.take<std::uint8_t>() };
-
-        voxels.emplace_back(x, y, z, i);
+        m_document.version = version;
+        m_document.palette = yar::vox::defaultPalette();
     }
 
-    return voxels;
-}
-
-yar::vox::VoxPalette parseRgbaChunk(yar::vox::BinaryReader& reader)
-{
-    yar::vox::VoxPalette::Palette_t tempPalatte;
-    for(std::size_t i{ 0 }; i < yar::vox::VoxPalette::COLORS_PER_PALETTE; ++i)
+    VoxResult<void> add(const yar::vox::Chunk& chunk)
     {
-        const auto r{ reader.take<std::uint8_t>() };
-        const auto g{ reader.take<std::uint8_t>() };
-        const auto b{ reader.take<std::uint8_t>() };
-        const auto a{ reader.take<std::uint8_t>() };
+        switch(chunk.id)
+        {
+            using enum yar::vox::ChunkId;
 
-        tempPalatte.at(i) = { r, g, b, a };
+        case Size:
+            return addSize(chunk.content);
+        case Xyzi:
+            return addVoxels(chunk.content);
+        case Rgba:
+            return setPalette(chunk.content);
+        default:
+            return {}; // NOTE: PACK, extensions, and anything else that the parser can't process currently
+        }
     }
 
-    return { std::move(tempPalatte) };
-}
+    VoxResult<yar::vox::VoxDocument> finish() &&
+    {
+        if(m_pendingSize)
+            return makeError(VoxError::Cause::InvalidChunk, "SIZE chunk without a following XYZI chunk");
+        if(m_document.models.empty())
+            return makeError(VoxError::Cause::NoData, "The file does not contain any model");
+
+        return std::move(m_document);
+    }
+
+private:
+    yar::vox::VoxDocument m_document;
+    std::optional<glm::uvec3> m_pendingSize;
+
+    VoxResult<void> addSize(std::span<const std::byte> content)
+    {
+        if(m_pendingSize)
+            return makeError(VoxError::Cause::InvalidChunk, "Two SIZE chunks in a row");
+
+        const auto size{ yar::vox::parseSize(content) };
+        if(!size)
+            return std::unexpected{ size.error() };
+
+        m_pendingSize = *size;
+
+        return {};
+    }
+    VoxResult<void> addVoxels(std::span<const std::byte> content)
+    {
+        if(!m_pendingSize)
+            return makeError(VoxError::Cause::InvalidChunk, "XYZI chunk without a preceding SIZE chunk");
+
+        auto voxels{ yar::vox::parseXyzi(content) };
+        if(!voxels)
+            return std::unexpected{ std::move(voxels).error() };
+
+        const auto size{ *m_pendingSize };
+        for(const auto& voxel : *voxels)
+        {
+            if(voxel.x >= size.x || voxel.y >= size.y || voxel.z >= size.z || voxel.colorIndex == 0)
+                return makeError(VoxError::Cause::InvalidChunk, "Voxel is outside of itsm odel or has color 0");
+        }
+
+        m_document.models.emplace_back(size, std::move(*voxels));
+        m_pendingSize.reset();
+
+        return {};
+    }
+    VoxResult<void> setPalette(std::span<const std::byte> content)
+    {
+        const auto palette{ yar::vox::parseRgba(content) };
+        if(!palette)
+            return std::unexpected{ palette.error() };
+
+        m_document.palette = *palette;
+
+        return {};
+    }
+};
 
 } // namespace
 
 namespace yar::vox
 {
 
-std::expected<VoxDocument, VoxError> parseVoxFromFile(const std::filesystem::path& filepath)
+VoxResult<VoxDocument> parseVoxFromFile(const std::filesystem::path& filepath)
 {
-    if(!std::filesystem::exists(filepath) || std::filesystem::is_directory(filepath) || filepath.extension() != ".vox")
-    {
-        return std::unexpected<VoxError>({
-            .cause = VoxError::Cause::InvalidFile,
-            .message = std::format("The provided file is not a '.vox' file: {}", filepath.string()),
-        });
-    }
+    const auto bytes{ ::readFile(filepath) };
+    if(!bytes)
+        return std::unexpected{ bytes.error() };
 
-    return parseVoxFromBytes(::readFileToBytes(filepath));
+    return parseVoxFromBytes(*bytes);
 }
 
-std::expected<VoxDocument, VoxError> parseVoxFromBytes(std::span<const std::byte> bytes)
+VoxResult<VoxDocument> parseVoxFromBytes(std::span<const std::byte> bytes)
 {
-    if(bytes.empty())
+    BinaryReader file{ bytes };
+
+    if(const auto magic{ file.read<std::uint32_t>() }; magic != fourCC("VOX "))
+        return makeError(VoxError::Cause::WrongFormat, "The data does not start with 'VOX '");
+
+    const auto version{ file.read<std::uint32_t>() };
+    if(!version)
+        return makeError(VoxError::Cause::WrongFormat, "The version number is missing");
+
+    const auto main{ readChunk(file) };
+    if(!main)
+        return std::unexpected{ main.error() };
+    if(main->id != ChunkId::Main)
+        return makeError(VoxError::Cause::WrongFormat, "The first chunk is not 'MAIN'");
+
+    ::DocumentAssembler assembler{ *version };
+    for(BinaryReader children{ main->children }; !children.empty();)
     {
-        return std::unexpected<VoxError>({
-            .cause = VoxError::Cause::NoData,
-            .message = "The provided data is empty",
-        });
+        const auto chunk{ readChunk(children) };
+        if(!chunk)
+            return std::unexpected{ chunk.error() };
+
+        if(const auto added{ assembler.add(*chunk) }; !added)
+            return std::unexpected{ added.error() };
     }
 
-    BinaryReader reader{ bytes };
-
-    if(const auto magic{ reader.take<std::string>(::MAGIC_BYTES) }; magic != ::MAGIC_VALUE)
-    {
-        return std::unexpected<VoxError>({
-            .cause = VoxError::Cause::WrongFormat,
-            .message = std::format("The file does not start with the magic '{}' string", ::MAGIC_VALUE),
-        });
-    }
-
-    const auto version{ reader.take<VoxVersion>() };
-
-    if(const VoxHeader header{ ::readChunkHeader(reader) }; header.id != ChunkId::MAIN)
-    {
-        return std::unexpected<VoxError>({
-            .cause = VoxError::Cause::WrongFormat,
-            .message = std::format("Expected the first chunk to be '{}', instead got '{}'", ChunkId::MAIN, header.id),
-        });
-    }
-
-    VoxBuilder builder{};
-
-    std::vector<VoxModel> models;
-    VoxPalette palette{};
-    while(!reader.empty())
-    {
-        switch(const VoxHeader header{ ::readChunkHeader(reader) }; header.id)
-        {
-            using enum ChunkId;
-
-        case PACK:
-            models.reserve(::parsePackChunk(reader));
-            break;
-        case SIZE:
-            builder.setDimensions(::parseSizeChunk(reader));
-            break;
-        case XYZI:
-            builder.addVoxels(::parseXyziChunk(reader));
-            break;
-        case RGBA:
-            palette = ::parseRgbaChunk(reader);
-            break;
-        default:
-            return std::unexpected<VoxError>({
-                .cause = VoxError::Cause::UnexpectedChunk,
-                .message = std::format("Encountered unexpected chunk: {}", header.id),
-            });
-        }
-
-        if(builder.isReady())
-        {
-            models.emplace_back(builder.build());
-            builder.reset();
-        }
-    }
-
-    if(builder.isReady())
-        models.emplace_back(builder.build());
-
-    return VoxDocument{ version, models, palette };
+    return std::move(assembler).finish();
 }
 
 } // namespace yar::vox
