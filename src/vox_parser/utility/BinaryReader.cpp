@@ -1,19 +1,16 @@
 #include "BinaryReader.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <span>
 
 namespace yar::vox
 {
 
-void BinaryReader::forwardBy(std::size_t numBytes)
+std::optional<std::span<const std::byte>> BinaryReader::readBytes(std::size_t numBytes) noexcept
 {
-    m_data = m_data.subspan(numBytes);
-}
-
-std::span<const std::byte> BinaryReader::readBytes(std::size_t numBytes)
-{
-    // TODO: bounds check
+    if(numBytes > m_data.size())
+        return std::nullopt;
 
     const auto result{ m_data.first(numBytes) };
     m_data = m_data.subspan(numBytes);
