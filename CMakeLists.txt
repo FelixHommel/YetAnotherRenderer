@@ -11,6 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 add_compile_definitions(YAR_ROOT="${CMAKE_SOURCE_DIR}/")
+add_compile_definitions(YAR_RESOURCES="${CMAKE_SOURCE_DIR}/resources")
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 include(cmake/vcpkg-dependencies.cmake)

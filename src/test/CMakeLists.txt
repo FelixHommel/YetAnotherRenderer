@@ -9,7 +9,7 @@ add_executable(${NAME} ./voxParser/VoxParserTests.cpp)
 target_compile_features(${NAME} PRIVATE cxx_std_23)
 target_compile_options(
     ${NAME}
-    INTERFACE $<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS}>
+    PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS}>
 )
 target_link_libraries(
     ${NAME}

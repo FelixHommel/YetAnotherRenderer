@@ -149,6 +149,18 @@ void VoxelRenderer::render(VkCommandBuffer cmdBuffer, const Camera& camera) cons
     );
 }
 
+void VoxelRenderer::setGrid(const voxels::VoxelGrid& grid)
+{
+    createVoxelImage(grid);
+    writeDescriptors();
+}
+
+void VoxelRenderer::setPalette(const voxels::ColorPalette& palette)
+{
+    createPalette(palette);
+    writeDescriptors();
+}
+
 void VoxelRenderer::createVoxelImage(const voxels::VoxelGrid& grid)
 {
     const auto dimension{ static_cast<std::size_t>(grid.dimension) };

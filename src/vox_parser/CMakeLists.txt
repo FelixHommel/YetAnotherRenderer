@@ -1,24 +1,27 @@
 set(NAME "VoxParser")
 include(${PROJECT_SOURCE_DIR}/cmake/StaticAnalyzers.cmake)
 
-add_library(${NAME} ./VoxParser.cpp ./utility/BinaryReader.cpp ./utility/VoxBuilder.cpp)
+add_library(
+    ${NAME}
+    ./VoxPalette.cpp
+    ./VoxParser.cpp
+    ./format/Chunk.cpp
+    ./format/ChunkParsers.cpp
+    ./utility/BinaryReader.cpp
+)
 
 target_sources(
     ${NAME}
     PRIVATE
         FILE_SET HEADERS
             FILES
+                ./VoxDocument.hpp
+                ./VoxError.hpp
+                ./VoxPalette.hpp
                 ./VoxParser.hpp
-                ./chunks/VoxChunkHeader.hpp
-                ./chunks/VoxChunkId.hpp
-                ./chunks/VoxChunkTags.hpp
-                ./components/VoxDocument.hpp
-                ./components/VoxModel.hpp
-                ./components/VoxPalette.hpp
-                ./components/VoxVersion.hpp
+                ./format/Chunk.hpp
+                ./format/ChunkParsers.hpp
                 ./utility/BinaryReader.hpp
-                ./utility/VoxBuilder.hpp
-                ./utility/VoxError.hpp
 )
 
 target_compile_features(${NAME} PRIVATE cxx_std_23)
