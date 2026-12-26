@@ -60,7 +60,8 @@ private:
 
     void update(float deltaTime);
     void onResize();
-    void recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage);
+    void recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage, VkQueryPool queryPool);
     void drawFrame();
+    void logDispatchTime(VkQueryPool queryPool);
 };
 

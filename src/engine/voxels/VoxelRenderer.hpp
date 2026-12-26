@@ -28,7 +28,7 @@ public:
     );
 
     void resize(VkExtent2D outputExtent);
-    void render(VkCommandBuffer cmdBuffer, const Camera& camera) const;
+    void render(VkCommandBuffer cmdBuffer, const Camera& camera, VkQueryPool queryPool) const;
 
     [[nodiscard]] VkImage outputImage() const noexcept { return m_output.handle(); }
     [[nodiscard]] VkExtent2D outputExtent() const noexcept { return m_outputExtent; }

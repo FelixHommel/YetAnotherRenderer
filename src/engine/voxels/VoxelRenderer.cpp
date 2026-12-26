@@ -105,7 +105,7 @@ void VoxelRenderer::resize(VkExtent2D outputExtent)
     writeDescriptors();
 }
 
-void VoxelRenderer::render(VkCommandBuffer cmdBuffer, const Camera& camera) const
+void VoxelRenderer::render(VkCommandBuffer cmdBuffer, const Camera& camera, VkQueryPool queryPool) const
 {
     imageBarrier(
         cmdBuffer,
@@ -130,12 +130,15 @@ void VoxelRenderer::render(VkCommandBuffer cmdBuffer, const Camera& camera) cons
     m_pipeline.bind(cmdBuffer, m_descriptorSet);
     m_pipeline.pushConstants(cmdBuffer, pushConstants);
 
+    vkCmdResetQueryPool(cmdBuffer, queryPool, 0, 2);
+    vkCmdWriteTimestamp(cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, queryPool, 0);
     vkCmdDispatch(
         cmdBuffer,
         ::divRoundUp(m_outputExtent.width, ::WORKGROUP_SIZE),
         ::divRoundUp(m_outputExtent.height, ::WORKGROUP_SIZE),
         1
     );
+    vkCmdWriteTimestamp(cmdBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, queryPool, 1);
 
     imageBarrier(
         cmdBuffer,

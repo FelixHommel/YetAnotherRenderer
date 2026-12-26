@@ -40,6 +40,15 @@ FrameContext::FrameContext(const yar::Device& device) : m_device{ device.handle(
     VkFence fence{ VK_NULL_HANDLE };
     yar::chk(vkCreateFence(m_device, &fenceCI, nullptr, &fence));
     m_inFlight = yar::UniqueFence{ m_device, fence };
+
+    VkQueryPoolCreateInfo queryPoolCI{};
+    queryPoolCI.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    queryPoolCI.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    queryPoolCI.queryCount = 2;
+
+    VkQueryPool queryPool{ VK_NULL_HANDLE };
+    yar::chk(vkCreateQueryPool(m_device, &queryPoolCI, nullptr, &queryPool));
+    m_queryPool = yar::UniqueQueryPool{ m_device, queryPool };
 }
 
 void FrameContext::waitForGPU() const

@@ -18,6 +18,7 @@
 #include <vulkan/vulkan_core.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -192,9 +193,9 @@ void Application::onResize()
     m_renderer.resize(m_swapchain.extent());
 }
 
-void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage)
+void Application::recordCommands(VkCommandBuffer cmdBuffer, VkImage swapchainImage, VkQueryPool queryPool)
 {
-    m_renderer.render(cmdBuffer, m_camera);
+    m_renderer.render(cmdBuffer, m_camera, queryPool);
 
     yar::imageBarrier(
         cmdBuffer,
@@ -256,6 +257,8 @@ void Application::drawFrame()
 {
     auto& frame{ m_frames.at(m_frameIndex) };
     frame.waitForGPU();
+    logDispatchTime(frame.queryPool());
+
 
     const auto [imageIndex, acquireStatus]{ m_swapchain.acquire(frame.imageAvailable()) };
     if(acquireStatus == yar::Swapchain::Status::OutOfDate)
@@ -265,7 +268,7 @@ void Application::drawFrame()
     }
 
     frame.begin();
-    recordCommands(frame.commandBuffer(), m_swapchain.image(imageIndex));
+    recordCommands(frame.commandBuffer(), m_swapchain.image(imageIndex), frame.queryPool());
     frame.end();
 
     frame.submit(m_device.queue(), VK_PIPELINE_STAGE_TRANSFER_BIT, m_swapchain.renderFinishedSemaphore(imageIndex));
@@ -277,5 +280,28 @@ void Application::drawFrame()
     }
 
     m_frameIndex = (m_frameIndex + 1) % FRAMES_IN_FLIGHT;
+}
+
+void Application::logDispatchTime(VkQueryPool queryPool)
+{
+    std::array<std::uint64_t, 2> timestamps{};
+    vkGetQueryPoolResults(
+        m_device.handle(),
+        queryPool,
+        0,
+        static_cast<std::uint32_t>(timestamps.size()),
+        sizeof(std::uint64_t) * timestamps.size(),
+        timestamps.data(),
+        sizeof(std::uint64_t),
+        VK_QUERY_RESULT_64_BIT
+    );
+
+    // NOLINTBEGIN(*-magic-numbers)
+    spdlog::info(
+        "Dispatch time: {:6f}ms",
+        static_cast<float>(timestamps.at(1) - timestamps.at(0)) * m_device.physicalDeviceProps().limits.timestampPeriod
+            / 1e6f
+    );
+    // NOLINTEND(*-magic-numbers)
 }
 

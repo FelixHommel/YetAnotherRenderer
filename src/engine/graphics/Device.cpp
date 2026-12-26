@@ -55,11 +55,8 @@ std::optional<std::uint32_t> findQueueFamily(const VkPhysicalDevice& physicalDev
     return std::nullopt;
 }
 
-int scorePhysicalDevice(const VkPhysicalDevice& physicalDevice)
+int scorePhysicalDevice(const VkPhysicalDeviceProperties& physicalDeviceProperties)
 {
-    VkPhysicalDeviceProperties physicalDeviceProperties;
-    vkGetPhysicalDeviceProperties(physicalDevice, &physicalDeviceProperties);
-
     return (physicalDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ? 1 : 0;
 }
 
@@ -157,10 +154,11 @@ void Device::pickPhysicalDevice(const Surface& surface, const Requirements& requ
         if(!queueFamily.has_value())
             continue;
 
-        if(const auto score{ scorePhysicalDevice(physicalDevice) }; score > highScore)
+        if(const auto score{ scorePhysicalDevice(physicalDeviceProperties) }; score > highScore)
         {
             highScore = score;
             m_physicalDevice = physicalDevice;
+            m_properties = physicalDeviceProperties;
             m_queueFamily = *queueFamily;
         }
     }
@@ -168,9 +166,7 @@ void Device::pickPhysicalDevice(const Surface& surface, const Requirements& requ
     if(m_physicalDevice == VK_NULL_HANDLE)
         fatal("no suitable GPU (needs swapchain, graphics+present queue, and shaderStorageImageExtendedFormats)");
 
-    VkPhysicalDeviceProperties properties;
-    vkGetPhysicalDeviceProperties(m_physicalDevice, &properties);
-    spdlog::info("Selected GPU: {}", properties.deviceName);
+    spdlog::info("Selected GPU: {}", m_properties.deviceName);
 }
 
 void Device::createDevice()

@@ -68,6 +68,7 @@ using UniqueDeviceMemory = UniqueHandle<VkDeviceMemory, vkFreeMemory>;
 using UniqueCommandPool = UniqueHandle<VkCommandPool, vkDestroyCommandPool>;
 using UniqueSemaphore = UniqueHandle<VkSemaphore, vkDestroySemaphore>;
 using UniqueFence = UniqueHandle<VkFence, vkDestroyFence>;
+using UniqueQueryPool = UniqueHandle<VkQueryPool, vkDestroyQueryPool>;
 
 } // namespace yar
 

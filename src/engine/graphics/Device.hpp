@@ -33,6 +33,7 @@ public:
 
     [[nodiscard]] VkDevice handle() const noexcept { return m_device; }
     [[nodiscard]] VkPhysicalDevice physicalDevice() const noexcept { return m_physicalDevice; }
+    [[nodiscard]] VkPhysicalDeviceProperties physicalDeviceProps() const noexcept { return m_properties; }
     [[nodiscard]] VkQueue queue() const noexcept { return m_queue; }
     [[nodiscard]] std::uint32_t queueFamily() const noexcept { return m_queueFamily; }
     [[nodiscard]] VmaAllocator allocator() const noexcept { return m_allocator; }
@@ -45,6 +46,7 @@ private:
     VkInstance m_instance{ VK_NULL_HANDLE };
 
     VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
+    VkPhysicalDeviceProperties m_properties{};
     VkDevice m_device{ VK_NULL_HANDLE };
 
     // NOTE: Extract Queue to separate class once more than one queue are needed
