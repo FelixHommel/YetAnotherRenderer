@@ -33,6 +33,9 @@ public:
     [[nodiscard]] VkImage outputImage() const noexcept { return m_output.handle(); }
     [[nodiscard]] VkExtent2D outputExtent() const noexcept { return m_outputExtent; }
 
+    void setGrid(const voxels::VoxelGrid& grid);
+    void setPalette(const voxels::ColorPalette& palette);
+
 private:
     const Device* m_device;
     VkExtent2D m_outputExtent;
